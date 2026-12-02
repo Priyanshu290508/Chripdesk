@@ -1,0 +1,30 @@
+<!-- Archived from dashboard.html (Sidebar & Topbar Chrome removed in self-serve simplification) -->
+
+<!-- CRM Submenu & Subscribers -->
+<div id="contactsSubmenu" class="hidden pl-8 pr-2 pt-1 space-y-1 text-[11px]">
+  <button class="nav-item w-full text-left py-1.5 px-2 rounded hover:bg-canvas text-charcoal/80" data-view="contacts" data-sub="all">All Contacts</button>
+  <button class="nav-item w-full text-left py-1.5 px-2 rounded hover:bg-canvas text-charcoal/80" data-view="contacts" data-sub="lists">Saved Lists</button>
+  <button class="nav-item w-full text-left py-1.5 px-2 rounded hover:bg-canvas text-charcoal/80" data-view="contacts" data-sub="import">Import CSV</button>
+</div>
+<button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="subscribers">
+  <span>Subscribers</span>
+</button>
+
+<!-- Automate & Account Extra Nav -->
+<button class="nav-item" data-view="workflows">Workflows</button>
+<button class="nav-item" data-view="receipts">Order &amp; Receipts</button>
+<button class="nav-item" data-view="templates">Templates</button>
+<button class="nav-item" data-view="team">Team</button>
+
+<!-- Plan Status Card & Upgrade -->
+<div class="p-3.5 rounded-brand-sm bg-canvas border border-card-border shadow-soft space-y-2">
+  <span id="sidebarPlanName">Pro Plan</span>
+  <button id="upgradePlanBtn">Upgrade</button>
+  <span id="sidebarCreditsText">3,420 / 5,000</span>
+</div>
+
+<!-- Developer Modal Trigger (<>) & Take a tour & Demo Workspace Switcher -->
+<button id="devModalTrigger" aria-label="Developer API"></button>
+<button id="takeTourBtn">Take a tour</button>
+<input id="globalSearchInput" type="text" placeholder="Search contacts, alerts... (Ctrl+K)">
+<div id="workspaceDropdown">Demo Workspaces: Sharma Jewellers / Gupta General Store</div>

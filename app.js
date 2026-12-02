@@ -1,1013 +1,1904 @@
 /**
- * Chirpdesk Application Controller
- * Handles routing, view transitions, live chat simulation, multi-tenant workspace switching,
- * theme toggling, interactive tour, and real-time event simulation.
+ * Chirpdesk Self-Serve Dashboard Controller
+ * --------------------------------------------------------------------------
+ * Connects dashboard.html to FastAPI (/api/*) with Supabase JWT Auth and
+ * workspace-scoped Supabase Realtime updates.
  */
 
 (function () {
-  'use strict';
+  "use strict";
 
-  // State
-  let currentWorkspace = null;
-  let activeContactId = 'c-101';
-  let activeInboxFilter = 'all';
-  let tourStep = 1;
-
-  // DOM Elements
-  const el = {
-    // Nav & Sidebar
-    navItems: document.querySelectorAll('.nav-item'),
-    appSidebar: document.getElementById('appSidebar'),
-    mobileDrawerOverlay: document.getElementById('mobileDrawerOverlay'),
-    openDrawerBtn: document.getElementById('openDrawerBtn'),
-    closeDrawerBtn: document.getElementById('closeDrawerBtn'),
-    contactsExpandBtn: document.getElementById('contactsExpandBtn'),
-    contactsChevron: document.getElementById('contactsChevron'),
-    contactsSubmenu: document.getElementById('contactsSubmenu'),
-    sidebarWorkspaceBadge: document.getElementById('sidebarWorkspaceBadge'),
-    sidebarStoreName: document.getElementById('sidebarStoreName'),
-    sidebarUnreadBadge: document.getElementById('sidebarUnreadBadge'),
-    sidebarPlanName: document.getElementById('sidebarPlanName'),
-    sidebarCreditsText: document.getElementById('sidebarCreditsText'),
-    sidebarCreditsBar: document.getElementById('sidebarCreditsBar'),
-    themeToggleBtn: document.getElementById('themeToggleBtn'),
-    themeToggleIcon: document.getElementById('themeToggleIcon'),
-    devModalTrigger: document.getElementById('devModalTrigger'),
-
-    // Top Bar
-    pageTitle: document.getElementById('pageTitle'),
-    pageSubtitle: document.getElementById('pageSubtitle'),
-    topbarWorkspaceName: document.getElementById('topbarWorkspaceName'),
-    workspaceSwitcherBtn: document.getElementById('workspaceSwitcherBtn'),
-    workspaceDropdown: document.getElementById('workspaceDropdown'),
-    notificationBellBtn: document.getElementById('notificationBellBtn'),
-    notificationPopover: document.getElementById('notificationPopover'),
-    takeTourBtn: document.getElementById('takeTourBtn'),
-    userAvatarInitials: document.getElementById('userAvatarInitials'),
-    wsCheckSharma: document.getElementById('wsCheck-sharma'),
-    wsCheckGupta: document.getElementById('wsCheck-gupta'),
-
-    // Views
-    views: {
-      overview: document.getElementById('viewOverview'),
-      inbox: document.getElementById('viewInbox'),
-      broadcasts: document.getElementById('viewBroadcasts'),
-      'rate-alerts': document.getElementById('viewRateAlerts'),
-      'ai-assistant': document.getElementById('viewAiAssistant'),
-      workflows: document.getElementById('viewWorkflows'),
-      contacts: document.getElementById('viewContacts'),
-      subscribers: document.getElementById('viewContacts'), // Reuses contacts view
-      receipts: document.getElementById('viewWorkflows'),  // Reuses workflow view
-      templates: document.getElementById('viewBroadcasts'), // Reuses broadcasts view
-      team: document.getElementById('viewSettings'),       // Reuses settings/team view
-      settings: document.getElementById('viewSettings')
+  const VIEW_META = {
+    dashboard: {
+      panelId: "viewDashboard",
+      title: "Shop Dashboard",
+      subtitle: "Live Shop Memory completeness, AI replies & recent WhatsApp activity"
     },
-
-    // Overview Elements
-    overviewUserName: document.getElementById('overviewUserName'),
-    overviewHealthStatus: document.getElementById('overviewHealthStatus'),
-    overviewCreditsPill: document.getElementById('overviewCreditsPill'),
-    kpiQueued: document.getElementById('kpiQueued'),
-    kpiSent: document.getElementById('kpiSent'),
-    kpiDelivered: document.getElementById('kpiDelivered'),
-    kpiRead: document.getElementById('kpiRead'),
-    kpiFailed: document.getElementById('kpiFailed'),
-    rateRingDelivered: document.getElementById('rateRingDelivered'),
-    rateRingRead: document.getElementById('rateRingRead'),
-    rateRingReplied: document.getElementById('rateRingReplied'),
-    rateRingFailed: document.getElementById('rateRingFailed'),
-    connStatusBadge: document.getElementById('connStatusBadge'),
-    connQuality: document.getElementById('connQuality'),
-    connPhone: document.getElementById('connPhone'),
-    connLimit: document.getElementById('connLimit'),
-    queueTotalJobs: document.getElementById('queueTotalJobs'),
-    queuePending: document.getElementById('queuePending'),
-    queueProcessed: document.getElementById('queueProcessed'),
-    queueAvgTime: document.getElementById('queueAvgTime'),
-    tileCountInitiated: document.getElementById('tileCount-initiated'),
-    tileCountSent: document.getElementById('tileCount-sent'),
-    tileCountPending: document.getElementById('tileCount-pending'),
-    tileCountDelivered: document.getElementById('tileCount-delivered'),
-    tileCountRead: document.getElementById('tileCount-read'),
-    tileCountReplied: document.getElementById('tileCount-replied'),
-    tileCountFailed: document.getElementById('tileCount-failed'),
-    overviewRateScheduled: document.getElementById('overviewRateScheduled'),
-    overviewRatesContainer: document.getElementById('overviewRatesContainer'),
-    overviewAiRate: document.getElementById('overviewAiRate'),
-    overviewNeedsHumanBadge: document.getElementById('overviewNeedsHumanBadge'),
-    overviewActivityList: document.getElementById('overviewActivityList'),
-
-    // Inbox Elements
-    inboxContactList: document.getElementById('inboxContactList'),
-    inboxContactSearch: document.getElementById('inboxContactSearch'),
-    chatActiveAvatar: document.getElementById('chatActiveAvatar'),
-    chatActiveName: document.getElementById('chatActiveName'),
-    chatActivePhone: document.getElementById('chatActivePhone'),
-    chatAiToggle: document.getElementById('chatAiToggle'),
-    chatMessagesContainer: document.getElementById('chatMessagesContainer'),
-    chatComposerForm: document.getElementById('chatComposerForm'),
-    chatMessageInput: document.getElementById('chatMessageInput'),
-    detailsAvatar: document.getElementById('detailsAvatar'),
-    detailsName: document.getElementById('detailsName'),
-    detailsPhone: document.getElementById('detailsPhone'),
-    detailsCity: document.getElementById('detailsCity'),
-    detailsTagsContainer: document.getElementById('detailsTagsContainer'),
-    detailsAssignSelect: document.getElementById('detailsAssignSelect'),
-    detailsNotesInput: document.getElementById('detailsNotesInput'),
-
-    // Rate Alerts Elements
-    rateAlertsEditorTbody: document.getElementById('rateAlertsEditorTbody'),
-    liveRatePreviewText: document.getElementById('liveRatePreviewText'),
-
-    // Broadcasts Elements
-    broadcastHistoryTbody: document.getElementById('broadcastHistoryTbody'),
-    dispatchBroadcastBtn: document.getElementById('dispatchBroadcastBtn'),
-
-    // Contacts Table
-    contactsTableTbody: document.getElementById('contactsTableTbody'),
-
-    // Settings
-    settingsWabaId: document.getElementById('settingsWabaId'),
-    settingsPhoneId: document.getElementById('settingsPhoneId'),
-    settingsLegalName: document.getElementById('settingsLegalName'),
-    settingsGstin: document.getElementById('settingsGstin'),
-    settingsCity: document.getElementById('settingsCity'),
-
-    // Modals
-    tourModal: document.getElementById('tourModal'),
-    tourStepTitle: document.getElementById('tourStepTitle'),
-    tourStepContent: document.getElementById('tourStepContent'),
-    tourNextBtn: document.getElementById('tourNextBtn'),
-    tourPrevBtn: document.getElementById('tourPrevBtn'),
-    closeTourModalBtn: document.getElementById('closeTourModalBtn'),
-    devModal: document.getElementById('devModal'),
-    closeDevModalBtn: document.getElementById('closeDevModalBtn'),
-    devModalOkBtn: document.getElementById('devModalOkBtn'),
-    devWorkspaceId: document.getElementById('devWorkspaceId')
+    inbox: {
+      panelId: "viewInbox",
+      title: "Inbox",
+      subtitle: "Live two-way WhatsApp conversations with per-contact AI toggle"
+    },
+    "shop-memory": {
+      panelId: "viewShopMemory",
+      title: "Shop Memory",
+      subtitle: "Manage products, FAQs, policies & test your AI before going live"
+    },
+    "send-messages": {
+      panelId: "viewSendMessages",
+      title: "Send Messages",
+      subtitle: "Draft customer broadcasts with AI & enforce Meta 24-hour eligibility"
+    },
+    "rate-alerts": {
+      panelId: "viewRateAlerts",
+      title: "Daily Rates",
+      subtitle: "Live commodity & service rates synced to Gemini AI"
+    },
+    contacts: {
+      panelId: "viewContacts",
+      title: "Contacts",
+      subtitle: "All WhatsApp customers, opted-in subscribers & Needs Human flags"
+    },
+    settings: {
+      panelId: "viewSettings",
+      title: "Settings",
+      subtitle: "Shop profile, Meta WhatsApp connection & AI fallback controls"
+    }
   };
 
-  /**
-   * Initialize Application
-   */
-  async function init() {
-    initTheme();
-    setupEventListeners();
-    await switchWorkspace(window.chirpdesk.getActiveWorkspaceId(), false);
+  const state = {
+    session: null,
+    user: null,
+    workspace: null,
+    migrationReady: true,
+    activeView: "dashboard",
 
-    // Check URL hash for initial route (e.g. #rate-alerts)
-    const hash = window.location.hash.replace('#', '');
-    if (hash && el.views[hash]) {
-      navigate(hash);
-    } else {
-      navigate('overview');
-    }
+    overview: null,
+    contacts: [],
+    inboxFilter: "all",
+    inboxSearch: "",
+    activeContactId: null,
+    activeMessages: [],
 
-    // Subscribe to realtime data events
-    window.chirpdesk.on('rate_updated', () => renderRateAlerts());
-    window.chirpdesk.on('new_message', () => renderChatMessages());
-    window.chirpdesk.on('contact_status_changed', () => {
-      renderInboxContacts();
-      renderChatHeader();
-    });
+    memoryItems: [],
+    memoryTab: "all",
+    memorySearch: "",
+    extractedDrafts: [],
+    testAiHistory: [],
 
-    if (window.lucide) window.lucide.createIcons();
+    rates: [],
+    broadcasts: [],
+    contactsFilter: "all",
+    contactsSearch: "",
+    parsedCsvRows: [],
+
+    onboardingStep: 1
+  };
+
+  // ---------------------------------------------------------------------------
+  // Utilities
+  // ---------------------------------------------------------------------------
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
-  /**
-   * Theme initialization & toggling
-   */
-  function initTheme() {
-    let saved = null;
-    try {
-      saved = localStorage.getItem('chirpdesk_theme');
-    } catch (e) {
-      console.warn('localStorage not accessible for theme', e);
-    }
+  function showToast(message, type = "info") {
+    const container = $("toastContainer");
+    if (!container) return;
+    const toast = document.createElement("div");
+    let colorCls = "bg-card text-charcoal border-card-border";
+    if (type === "success") colorCls = "bg-emerald-600 text-white border-emerald-700";
+    if (type === "error") colorCls = "bg-red-600 text-white border-red-700";
+    if (type === "warning") colorCls = "bg-amber-600 text-white border-amber-700";
 
-    // Default is STRICTLY LIGHT. Only apply dark if saved === 'dark'
-    if (saved === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-      if (el.themeToggleIcon) el.themeToggleIcon.setAttribute('data-lucide', 'sun');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.setAttribute('data-theme', 'light');
-      if (el.themeToggleIcon) el.themeToggleIcon.setAttribute('data-lucide', 'moon');
+    toast.className = `pointer-events-auto px-4 py-2.5 rounded-brand-sm border shadow-float text-xs font-semibold max-w-sm ${colorCls}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.remove();
+    }, 4200);
+  }
+
+  function handleApiError(err, fallbackMsg = "Action failed") {
+    if (err && err.status === 401) {
+      window.location.href = "login.html";
+      return;
     }
+    showToast((err && err.message) || fallbackMsg, "error");
+  }
+
+  function openModal(id) {
+    const el = $(id);
+    if (!el) return;
+    el.classList.remove("hidden");
+    el.classList.add("flex");
+  }
+
+  function closeModal(id) {
+    const el = $(id);
+    if (!el) return;
+    el.classList.add("hidden");
+    el.classList.remove("flex");
+  }
+
+  function initials(name) {
+    const parts = String(name || "U").trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return (parts[0][0] || "U").toUpperCase();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Theme & Mobile Drawer
+  // ---------------------------------------------------------------------------
+  function syncThemeLabel() {
+    const isDark = document.documentElement.classList.contains("dark");
+    const label = $("themeToggleLabel");
+    if (label) label.textContent = isDark ? "Light" : "Dark";
   }
 
   function toggleTheme() {
-    const isDark = document.documentElement.classList.toggle('dark');
-    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    try {
-      localStorage.setItem('chirpdesk_theme', isDark ? 'dark' : 'light');
-    } catch (e) {
-      console.warn('Could not save theme to localStorage', e);
-    }
-    if (el.themeToggleIcon) {
-      el.themeToggleIcon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
-      if (window.lucide) window.lucide.createIcons();
+    const isDark = document.documentElement.classList.toggle("dark");
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    localStorage.setItem("chirpdesk_theme", isDark ? "dark" : "light");
+    syncThemeLabel();
+  }
+
+  function toggleMobileSidebar(show) {
+    const sidebar = $("appSidebar");
+    const overlay = $("mobileSidebarOverlay");
+    if (!sidebar || !overlay) return;
+    if (show) {
+      sidebar.classList.remove("-translate-x-full");
+      overlay.classList.remove("hidden");
+    } else {
+      sidebar.classList.add("-translate-x-full");
+      overlay.classList.add("hidden");
     }
   }
 
-  /**
-   * Route & View Navigation
-   */
-  function navigate(viewName, subParam = null) {
-    if (!el.views[viewName]) viewName = 'overview';
+  // ---------------------------------------------------------------------------
+  // Navigation
+  // ---------------------------------------------------------------------------
+  function navigate(viewKey, pushHash = true) {
+    const key = VIEW_META[viewKey] ? viewKey : "dashboard";
+    state.activeView = key;
 
-    // Hide all views
-    Object.values(el.views).forEach(v => {
-      if (v) v.classList.add('hidden');
+    document.querySelectorAll(".view-panel").forEach((panel) => {
+      panel.classList.remove("active");
     });
+    const activePanel = $(VIEW_META[key].panelId);
+    if (activePanel) activePanel.classList.add("active");
 
-    // Show target view
-    el.views[viewName].classList.remove('hidden');
-
-    // Update active state in sidebar nav items
-    el.navItems.forEach(btn => {
-      const target = btn.getAttribute('data-view');
-      const sub = btn.getAttribute('data-sub');
-      if (target === viewName && (!sub || sub === subParam)) {
-        btn.classList.add('active');
+    document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+      const isMatch = btn.getAttribute("data-view") === key;
+      btn.classList.toggle("active", isMatch);
+      if (!isMatch) {
+        btn.classList.add("text-muted");
       } else {
-        btn.classList.remove('active');
+        btn.classList.remove("text-muted");
       }
     });
 
-    // Update Topbar Title
-    const titles = {
-      overview: { title: 'Overview', sub: 'Realtime shop metrics & WhatsApp performance' },
-      inbox: { title: 'Shared Team Inbox', sub: 'Multi-agent live WhatsApp chat with 24/7 AI handoff' },
-      broadcasts: { title: 'Broadcast Campaigns', sub: 'Meta Cloud API high-delivery bulk notifications' },
-      'rate-alerts': { title: "Today's Rate Alerts", sub: 'Daily bullion & grocery price broadcasts' },
-      'ai-assistant': { title: 'Hinglish AI Assistant', sub: 'Natural language bot & shop knowledge base' },
-      workflows: { title: 'Visual Workflows', sub: 'Order receipts, payment reminders & escalations' },
-      contacts: { title: 'Customer Directory', sub: 'Subscribers, opt-ins & custom tags' },
-      settings: { title: 'Workspace Settings', sub: 'WABA credentials, webhooks & GST profile' }
+    if ($("pageTitle")) $("pageTitle").textContent = VIEW_META[key].title;
+    if ($("pageSubtitle")) $("pageSubtitle").textContent = VIEW_META[key].subtitle;
+
+    if (pushHash && window.location.hash !== `#${key}`) {
+      history.replaceState(null, "", `#${key}`);
+    }
+
+    toggleMobileSidebar(false);
+
+    // Trigger fresh view load
+    if (key === "dashboard") loadOverview();
+    if (key === "inbox") loadInboxContacts();
+    if (key === "shop-memory") loadMemoryItems();
+    if (key === "send-messages") {
+      refreshBroadcastEligibility();
+      loadBroadcastHistory();
+    }
+    if (key === "rate-alerts") loadRateAlerts();
+    if (key === "contacts") loadDirectoryContacts();
+    if (key === "settings") populateSettingsForms();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Workspace Chrome & Health Indicators
+  // ---------------------------------------------------------------------------
+  async function refreshHealthStatus() {
+    const pill = $("webhookHealthPill");
+    if (!pill) return;
+    try {
+      const h = await window.chirpdesk.getHealth();
+      state.migrationReady = h.migration_ready !== false;
+      pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-status-success"></span><span>API Online</span>`;
+      pill.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800";
+
+      const migBanner = $("migrationBanner");
+      if (migBanner) {
+        migBanner.classList.toggle("hidden", state.migrationReady);
+      }
+    } catch {
+      pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span><span>API Offline</span>`;
+      pill.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200";
+    }
+  }
+
+  function updateDemoQuotaBadge(remaining) {
+    const ws = state.workspace || {};
+    if (!ws.is_demo) return;
+    if (typeof remaining === "number") {
+      ws.demo_ai_remaining = remaining;
+    }
+    const rem = typeof ws.demo_ai_remaining === "number" ? ws.demo_ai_remaining : 20;
+    const lim = ws.demo_ai_limit || 20;
+    const el = $("demoAiQuotaBadge");
+    if (el) el.textContent = `${rem}/${lim} AI tests left/hr`;
+  }
+
+  function renderWorkspaceChrome() {
+    const ws = state.workspace || {};
+    const isDemo = Boolean(ws.is_demo);
+
+    if ($("sidebarWorkspaceName")) $("sidebarWorkspaceName").textContent = ws.name || "My Shop";
+    if ($("sidebarCategoryTag")) $("sidebarCategoryTag").textContent = String(ws.category || "SHOP").toUpperCase();
+    if ($("sidebarOwnerName")) $("sidebarOwnerName").textContent = ws.owner_name || state.user?.email || "Shop Owner";
+    if ($("sidebarAuthUserEmail")) $("sidebarAuthUserEmail").textContent = state.user?.email || "";
+    if ($("userAvatarBadge")) $("userAvatarBadge").textContent = initials(ws.owner_name || ws.name || state.user?.email);
+
+    $("demoModeBanner")?.classList.toggle("hidden", !isDemo);
+    $("overviewExampleDataPill")?.classList.toggle("hidden", !isDemo);
+    $("ratesExampleBadge")?.classList.toggle("hidden", !isDemo);
+    $("settingsDemoLockBanner")?.classList.toggle("hidden", !isDemo);
+    if (isDemo) updateDemoQuotaBadge();
+
+    const waPill = $("whatsappStatusPill");
+    if (waPill) {
+      if (isDemo) {
+        waPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-primary"></span><span>Demo: No Real Sends</span>`;
+        waPill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-primary-light text-primary-deep border border-primary-border transition";
+      } else if (ws.whatsapp_connected) {
+        waPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-status-success"></span><span>WhatsApp Connected</span>`;
+        waPill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800 transition";
+      } else {
+        waPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>WhatsApp Not Connected</span>`;
+        waPill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800 transition";
+      }
+    }
+
+    const obBanner = $("onboardingIncompleteBanner");
+    if (obBanner) {
+      obBanner.classList.toggle("hidden", Boolean(ws.onboarding_completed) || isDemo);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 1: Overview Dashboard
+  // ---------------------------------------------------------------------------
+  async function loadOverview() {
+    try {
+      const data = await window.chirpdesk.getOverview();
+      state.overview = data;
+      if (data.workspace) {
+        state.workspace = data.workspace;
+        renderWorkspaceChrome();
+      }
+
+      const comp = data.completeness || { percent: 0, summary: "", missing: [] };
+      $("completenessPercentBadge").textContent = `${comp.percent}%`;
+      $("completenessSummaryText").textContent = comp.summary || "Keep adding Shop Memory details";
+      $("completenessBar").style.width = `${comp.percent}%`;
+
+      const missingEl = $("completenessMissingList");
+      if (missingEl) {
+        const missing = comp.missing || [];
+        missingEl.innerHTML = missing.length
+          ? missing.map((m) => `<span class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-muted">Missing: ${escapeHtml(m)}</span>`).join("")
+          : `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200">Shop Memory looks healthy and complete</span>`;
+      }
+
+      const st = data.stats || {};
+      $("statTotalContacts").textContent = st.total_contacts ?? 0;
+      $("statNeedsHumanContacts").textContent = st.needs_human_contacts ?? 0;
+      $("statCustomerMessages").textContent = st.customer_messages ?? 0;
+      $("statTotalMessages").textContent = st.total_messages ?? 0;
+      $("statAiReplies").textContent = st.ai_replies ?? 0;
+      $("statMemoryCount").textContent = st.active_memory_items ?? 0;
+      $("statAgentReplies").textContent = st.agent_replies ?? 0;
+
+      const nhBadge = $("inboxNeedsHumanBadge");
+      if (nhBadge) {
+        const nh = st.needs_human_contacts || 0;
+        nhBadge.textContent = nh;
+        nhBadge.classList.toggle("hidden", nh <= 0);
+      }
+
+      const ratesEl = $("overviewRatesList");
+      const rates = data.rates || [];
+      ratesEl.innerHTML = rates.length
+        ? rates.map((r) => `
+            <div class="flex items-center justify-between p-2.5 rounded-brand-sm bg-canvas border border-card-border">
+              <div>
+                <p class="font-semibold text-charcoal">${escapeHtml(r.item_name)}</p>
+                <p class="text-[11px] text-muted">${escapeHtml(r.unit || "")}${r.change_amount ? ` • ${r.trend === "down" ? "▼" : r.trend === "up" ? "▲" : "•"} ₹${Math.abs(Number(r.change_amount)).toLocaleString("en-IN")}` : ""}</p>
+              </div>
+              <span class="font-mono font-bold text-charcoal">₹${Number(r.current_rate || 0).toLocaleString("en-IN")}</span>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-muted">No daily rates saved yet. Useful for jewellery, groceries or daily pricing.</p>`;
+
+      const evEl = $("overviewRecentEvents");
+      const events = data.recent_events || [];
+      evEl.innerHTML = events.length
+        ? events.map((ev) => `
+            <div class="flex items-start justify-between gap-3 p-2.5 rounded-brand-sm bg-canvas border border-card-border">
+              <div class="min-w-0">
+                <p class="font-semibold text-charcoal truncate">${escapeHtml(ev.title)}</p>
+                <p class="text-[11px] text-muted truncate">${escapeHtml(ev.desc)}</p>
+              </div>
+              <span class="text-[10px] text-muted shrink-0">${window.chirpdesk.timeAgo(ev.created_at)}</span>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-muted">No messages yet. Connect Meta WhatsApp or use Test Your AI inside Shop Memory.</p>`;
+    } catch (err) {
+      handleApiError(err, "Could not load dashboard overview");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 2: Live Inbox
+  // ---------------------------------------------------------------------------
+  async function loadInboxContacts(preserveActive = true) {
+    try {
+      const data = await window.chirpdesk.listContacts({
+        filter: state.inboxFilter === "needs_human" ? "needs_human" : "all",
+        search: state.inboxSearch
+      });
+      state.contacts = data.contacts || [];
+      renderInboxContacts();
+
+      if (state.contacts.length) {
+        const exists = state.contacts.some((c) => c.id === state.activeContactId);
+        if (!preserveActive || !exists) {
+          selectInboxContact(state.contacts[0].id);
+        } else if (state.activeContactId) {
+          updateActiveContactHeaderAndDetails();
+        }
+      } else {
+        state.activeContactId = null;
+        updateActiveContactHeaderAndDetails();
+      }
+    } catch (err) {
+      handleApiError(err, "Failed to load inbox threads");
+    }
+  }
+
+  function renderInboxContacts() {
+    const listEl = $("inboxContactList");
+    if (!listEl) return;
+
+    if (!state.contacts.length) {
+      listEl.innerHTML = `<div class="p-6 text-center text-xs text-muted">No customer conversations match this filter.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = state.contacts.map((c) => {
+      const active = c.id === state.activeContactId;
+      const isNeedsHuman = c.status === "needs_human";
+      const badgeCls = isNeedsHuman
+        ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+        : "bg-primary-light text-primary-deep";
+      const badgeLabel = isNeedsHuman ? "Needs Human" : "AI Auto";
+
+      return `
+        <button type="button" data-select-contact="${escapeHtml(c.id)}"
+          class="w-full text-left p-3 hover:bg-canvas transition flex items-start gap-2.5 ${active ? "bg-primary-light/60 border-l-2 border-primary" : ""}">
+          <div class="w-8 h-8 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shrink-0">
+            ${escapeHtml(initials(c.full_name))}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <p class="text-xs font-bold text-charcoal truncate">${escapeHtml(c.full_name)}</p>
+              <span class="text-[10px] text-muted shrink-0">${window.chirpdesk.timeAgo(c.updated_at)}</span>
+            </div>
+            <p class="text-[11px] font-mono text-muted truncate">${escapeHtml(c.phone_number)}</p>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${badgeCls}">${badgeLabel}</span>
+              ${c.eligible_24h ? `<span class="text-[10px] text-status-success font-medium">24h Open</span>` : `<span class="text-[10px] text-muted">24h Closed</span>`}
+            </div>
+          </div>
+        </button>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll("[data-select-contact]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectInboxContact(btn.getAttribute("data-select-contact"));
+      });
+    });
+  }
+
+  async function selectInboxContact(contactId) {
+    state.activeContactId = contactId;
+    renderInboxContacts();
+    updateActiveContactHeaderAndDetails();
+
+    const area = $("chatMessagesArea");
+    if (area) area.innerHTML = `<p class="text-xs text-muted p-4 text-center">Loading messages...</p>`;
+
+    try {
+      const res = await window.chirpdesk.listMessages(contactId);
+      state.activeMessages = res.messages || [];
+      renderChatMessages();
+    } catch (err) {
+      handleApiError(err, "Could not load messages");
+    }
+  }
+
+  function updateActiveContactHeaderAndDetails() {
+    const contact = state.contacts.find((c) => c.id === state.activeContactId) || null;
+    const aiBtn = $("aiAutoToggleBtn");
+    const winBadge = $("chatWindow24hBadge");
+    const tmplRow = $("chatTemplateRow");
+    const hint = $("chatComposerHint");
+
+    if (!contact) {
+      $("chatCustomerAvatar").textContent = "?";
+      $("chatCustomerName").textContent = "No conversation selected";
+      $("chatCustomerMeta").textContent = "Add a contact or wait for a customer WhatsApp message";
+      if (aiBtn) aiBtn.classList.add("hidden");
+      if (winBadge) winBadge.classList.add("hidden");
+      if (tmplRow) tmplRow.classList.add("hidden");
+      return;
+    }
+
+    $("chatCustomerAvatar").textContent = initials(contact.full_name);
+    $("chatCustomerName").textContent = contact.full_name || contact.phone_number;
+    $("chatCustomerMeta").textContent = `${contact.phone_number}${contact.city ? " • " + contact.city : ""}`;
+
+    // 24h Window Badge & Template fallback bar
+    const is24h = Boolean(contact.eligible_24h);
+    if (winBadge) {
+      winBadge.classList.remove("hidden");
+      if (is24h) {
+        winBadge.textContent = "24h Window Open";
+        winBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800";
+      } else {
+        winBadge.textContent = "24h Closed (Template Only)";
+        winBadge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800";
+      }
+    }
+    if (tmplRow) tmplRow.classList.toggle("hidden", is24h);
+    if (hint) {
+      hint.classList.toggle("hidden", is24h);
+      hint.textContent = "Customer has not messaged within 24h. Meta requires an approved Template name above to initiate outreach.";
+    }
+
+    // Per-contact AI AUTO switch
+    if (aiBtn) {
+      const isAiOn = contact.status !== "needs_human";
+      aiBtn.classList.remove("hidden");
+      aiBtn.classList.add("inline-flex");
+      $("aiAutoLabel").textContent = isAiOn ? "AI AUTO ON" : "HUMAN ONLY";
+      $("aiAutoSwitch").className = `w-8 h-4 rounded-full relative inline-flex items-center px-0.5 transition ${isAiOn ? "bg-primary" : "bg-amber-500"}`;
+      $("aiAutoKnob").className = `w-3 h-3 rounded-full bg-white transition-transform ${isAiOn ? "translate-x-4" : "translate-x-0"}`;
+    }
+
+    // Right Detail Panel
+    $("detailAvatar").textContent = initials(contact.full_name);
+    $("detailName").textContent = contact.full_name || "Customer";
+    $("detailPhone").textContent = contact.phone_number || "—";
+    $("detailCity").textContent = contact.city || "India";
+    $("detailNotes").value = contact.custom_notes || "";
+    $("detailOptedInCheckbox").checked = contact.opted_in !== false;
+
+    const tagsEl = $("detailTagsContainer");
+    const tags = contact.tags || [];
+    tagsEl.innerHTML = tags.length
+      ? tags.map((t) => `<span class="px-2 py-0.5 rounded-full bg-primary-light text-primary-deep border border-primary-border text-[11px] font-medium">${escapeHtml(t)}</span>`).join("")
+      : `<span class="text-xs text-muted">No tags yet</span>`;
+  }
+
+  function renderChatMessages() {
+    const area = $("chatMessagesArea");
+    if (!area) return;
+
+    if (!state.activeMessages.length) {
+      area.innerHTML = `
+        <div class="h-full flex flex-col items-center justify-center text-center text-muted text-xs">
+          <i data-lucide="message-square" class="w-8 h-8 mb-2 opacity-40"></i>
+          <p>No messages yet with this contact.</p>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    area.innerHTML = state.activeMessages.map((m) => {
+      const isCustomer = m.sender_type === "customer";
+      const isAi = m.sender_type === "ai";
+      const isDemoMsg = Boolean(m.metadata?.is_demo || m.metadata?.simulated);
+      const demoTag = !isCustomer && isDemoMsg
+        ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-white/20 text-[9px] font-medium">Demo: not actually sent</span>`
+        : "";
+      const align = isCustomer ? "justify-start" : "justify-end";
+      const bubbleCls = isCustomer
+        ? "bg-card border border-card-border text-charcoal"
+        : isAi
+          ? "bg-primary text-white"
+          : "bg-slate-800 text-white dark:bg-slate-700";
+      const senderTag = isCustomer ? "Customer" : isAi ? "AI Auto-Reply" : "Shop Agent";
+
+      return `
+        <div class="flex ${align}">
+          <div class="max-w-[82%] rounded-brand-sm px-3.5 py-2.5 text-xs shadow-soft ${bubbleCls}">
+            <div class="flex items-center justify-between gap-3 mb-1 opacity-85 text-[10px] font-semibold">
+              <span>${senderTag}${demoTag}</span>
+              <span>${window.chirpdesk.timeAgo(m.created_at)}</span>
+            </div>
+            <p class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</p>
+            ${!isCustomer && m.delivery_status ? `<p class="text-[9px] mt-1 opacity-75 text-right">Status: ${escapeHtml(m.delivery_status)}</p>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    area.scrollTop = area.scrollHeight;
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 3: Shop Memory + Magic Draft Extractor + Prompt Preview + Test AI
+  // ---------------------------------------------------------------------------
+  async function loadMemoryItems() {
+    try {
+      const res = await window.chirpdesk.listMemory(state.memoryTab, state.memorySearch);
+      state.memoryItems = res.items || [];
+      renderMemoryItems();
+    } catch (err) {
+      handleApiError(err, "Failed to load Shop Memory items");
+    }
+  }
+
+  function renderMemoryItems() {
+    const container = $("memoryItemsList");
+    if (!container) return;
+
+    if (!state.memoryItems.length) {
+      container.innerHTML = `
+        <div class="bg-card border border-card-border rounded-brand p-6 text-center space-y-2">
+          <p class="text-sm font-semibold text-charcoal">No Shop Memory items in this tab yet</p>
+          <p class="text-xs text-muted">Click "Add Memory Item" or paste text above so Gemini AI answers accurately.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = state.memoryItems.map((item) => {
+      const active = item.is_active !== false;
+      return `
+        <div class="bg-card border border-card-border rounded-brand p-4 shadow-card flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${active ? "" : "opacity-60"}">
+          <div class="space-y-1 min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-primary-light text-primary-deep border border-primary-border">${escapeHtml(item.type)}</span>
+              <h4 class="text-sm font-bold text-charcoal">${escapeHtml(item.title)}</h4>
+              ${!active ? `<span class="text-[10px] px-2 py-0.5 rounded bg-canvas border border-card-border text-muted">Paused</span>` : ""}
+            </div>
+            <p class="text-xs text-charcoal-soft whitespace-pre-wrap leading-relaxed">${escapeHtml(item.content)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-mem-toggle="${escapeHtml(item.id)}"
+              class="px-2.5 py-1 rounded-lg bg-canvas border border-card-border text-[11px] font-semibold hover:border-primary transition">
+              ${active ? "Pause" : "Enable"}
+            </button>
+            <button type="button" data-mem-edit="${escapeHtml(item.id)}"
+              class="px-2.5 py-1 rounded-lg bg-canvas border border-card-border text-[11px] font-semibold hover:border-primary transition">
+              Edit
+            </button>
+            <button type="button" data-mem-del="${escapeHtml(item.id)}"
+              class="px-2.5 py-1 rounded-lg bg-canvas border border-card-border text-[11px] font-semibold text-status-danger hover:border-red-300 transition">
+              Delete
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll("[data-mem-toggle]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-mem-toggle");
+        const item = state.memoryItems.find((x) => x.id === id);
+        if (!item) return;
+        try {
+          await window.chirpdesk.updateMemory(id, { is_active: !(item.is_active !== false) });
+          await loadMemoryItems();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-mem-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-mem-edit");
+        const item = state.memoryItems.find((x) => x.id === id);
+        if (!item) return;
+        $("memoryModalTitle").textContent = "Edit Shop Memory Item";
+        $("memEditId").value = item.id;
+        $("memItemType").value = item.type || "product";
+        $("memItemTitle").value = item.title || "";
+        $("memItemContent").value = item.content || "";
+        openModal("memoryItemModal");
+      });
+    });
+
+    container.querySelectorAll("[data-mem-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-mem-del");
+        try {
+          await window.chirpdesk.deleteMemory(id);
+          showToast("Memory item deleted", "success");
+          await loadMemoryItems();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
+    });
+  }
+
+  function renderExtractedDrafts() {
+    const box = $("extractorDraftReview");
+    const cards = $("extractorDraftCards");
+    if (!box || !cards) return;
+
+    if (!state.extractedDrafts.length) {
+      box.classList.add("hidden");
+      cards.innerHTML = "";
+      return;
+    }
+
+    box.classList.remove("hidden");
+    cards.innerHTML = state.extractedDrafts.map((d, idx) => `
+      <div class="p-3 rounded-brand-sm bg-canvas border border-primary-border space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-primary-deep cursor-pointer">
+            <input type="checkbox" class="draft-accept-cb rounded text-primary" data-draft-idx="${idx}" checked>
+            <span>DRAFT • Include</span>
+          </label>
+          <select class="draft-type-sel px-2 py-1 text-[11px] bg-card border border-card-border rounded" data-draft-idx="${idx}">
+            <option value="product" ${d.type === "product" ? "selected" : ""}>Product</option>
+            <option value="faq" ${d.type === "faq" ? "selected" : ""}>FAQ</option>
+            <option value="policy" ${d.type === "policy" ? "selected" : ""}>Policy</option>
+            <option value="note" ${d.type === "note" ? "selected" : ""}>Note</option>
+          </select>
+        </div>
+        <input type="text" class="draft-title-inp w-full px-2.5 py-1.5 text-xs font-semibold bg-card border border-card-border rounded"
+          data-draft-idx="${idx}" value="${escapeHtml(d.title)}">
+        <textarea rows="2" class="draft-content-inp w-full px-2.5 py-1.5 text-xs bg-card border border-card-border rounded"
+          data-draft-idx="${idx}">${escapeHtml(d.content)}</textarea>
+      </div>
+    `).join("");
+  }
+
+  async function runTestAiQuestion(questionText) {
+    const q = (questionText || "").trim();
+    if (!q) return;
+
+    const chatEl = $("testAiChatMessages");
+    const btn = $("testAiSendBtn");
+    btn.disabled = true;
+    btn.textContent = "Thinking...";
+
+    chatEl.insertAdjacentHTML(
+      "beforeend",
+      `<div class="flex justify-end"><div class="max-w-[85%] rounded-brand-sm px-3 py-2 text-xs bg-primary text-white">${escapeHtml(q)}</div></div>`
+    );
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    try {
+      const res = await window.chirpdesk.testAi(q, state.testAiHistory);
+      if (typeof res.demo_ai_remaining === "number") updateDemoQuotaBadge(res.demo_ai_remaining);
+      state.testAiHistory.push({ sender_type: "customer", content: q });
+      state.testAiHistory.push({ sender_type: "ai", content: res.reply });
+
+      const used = (res.used_memory_items || [])
+        .map((u) => {
+          const label = typeof u === "string" ? u : (u?.title || u?.type || "Shop Memory");
+          return `<span class="px-2 py-0.5 rounded bg-canvas border border-card-border text-[10px] text-charcoal">${escapeHtml(label)}</span>`;
+        })
+        .join("");
+
+      const needsHumanPill = res.needs_human
+        ? `<p class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-1.5">Flagged as Needs Human (${escapeHtml(res.reason || "missing memory")})</p>`
+        : "";
+
+      chatEl.insertAdjacentHTML(
+        "beforeend",
+        `<div class="flex justify-start">
+          <div class="max-w-[90%] rounded-brand-sm p-3 text-xs bg-card border border-card-border shadow-soft space-y-2">
+            <p class="text-charcoal whitespace-pre-wrap leading-relaxed">${escapeHtml(res.reply)}</p>
+            ${used ? `<div class="pt-1.5 border-t border-card-border flex flex-wrap items-center gap-1"><span class="text-[10px] font-semibold text-muted mr-1">Used memory:</span>${used}</div>` : ""}
+            ${needsHumanPill}
+          </div>
+        </div>`
+      );
+      chatEl.scrollTop = chatEl.scrollHeight;
+    } catch (err) {
+      handleApiError(err, "Test AI request failed");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Test AI";
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 4: Send Messages (AI Draft + 24h Eligibility + Broadcast)
+  // ---------------------------------------------------------------------------
+  async function refreshBroadcastEligibility() {
+    const audience = $("broadcastAudienceSelect")?.value || "all";
+    const tag = $("broadcastTagInput")?.value || "";
+    try {
+      const res = await window.chirpdesk.getBroadcastEligibility(audience, tag);
+      $("eligibilityHeadline").textContent =
+        `${res.total_matching} matching • ${res.eligible_now_count} ready now (24h open) • ${res.needs_template_count} need approved template`;
+      $("eligibilitySubline").textContent = res.needs_template_count > 0 && !($("broadcastTemplateInput")?.value || "").trim()
+        ? "Contacts outside the 24h window will be skipped unless you provide an approved Meta template name below."
+        : "Eligible contacts will receive your WhatsApp message directly.";
+    } catch (err) {
+      $("eligibilityHeadline").textContent = "Could not check audience eligibility";
+    }
+  }
+
+  async function loadBroadcastHistory() {
+    const listEl = $("broadcastHistoryList");
+    if (!listEl) return;
+    try {
+      const res = await window.chirpdesk.listBroadcasts();
+      state.broadcasts = res.broadcasts || [];
+      if (!state.broadcasts.length) {
+        listEl.innerHTML = `<p class="text-xs text-muted">No broadcasts sent yet.</p>`;
+        return;
+      }
+      listEl.innerHTML = state.broadcasts.map((b) => `
+        <div class="p-3 rounded-brand-sm bg-canvas border border-card-border space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-charcoal truncate">${escapeHtml(b.name || "Shop Broadcast")}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-primary-light text-primary-deep">${escapeHtml(b.status || "completed")}</span>
+          </div>
+          <p class="text-[11px] text-muted truncate">${escapeHtml(b.message_text || b.template_name || "")}</p>
+          <p class="text-[10px] text-muted">Sent: ${b.sent_count ?? 0} / Target: ${b.total_recipients ?? 0} • ${window.chirpdesk.timeAgo(b.created_at)}</p>
+        </div>
+      `).join("");
+    } catch (err) {
+      handleApiError(err, "Failed to load broadcast history");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 5: Daily Rates
+  // ---------------------------------------------------------------------------
+  async function loadRateAlerts() {
+    try {
+      const res = await window.chirpdesk.listRateAlerts();
+      state.rates = res.rates || [];
+      renderRateAlerts();
+    } catch (err) {
+      handleApiError(err, "Failed to load Daily Rates");
+    }
+  }
+
+  function renderRateAlerts() {
+    const tbody = $("rateAlertsTableBody");
+    const preview = $("ratePreviewBubble");
+    if (!tbody) return;
+
+    if (!state.rates.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-muted">No daily rates added yet. Click "+ Add Rate" to add one.</td></tr>`;
+      if (preview) preview.textContent = "Add your shop's daily rates to preview the WhatsApp rate card.";
+      return;
+    }
+
+    tbody.innerHTML = state.rates.map((r) => {
+      const sym = r.trend === "up" ? "▲" : r.trend === "down" ? "▼" : "•";
+      const chg = Number(r.change_amount || 0);
+      const trendLabel = chg ? `${sym} ₹${Math.abs(chg).toLocaleString("en-IN")}` : "Flat";
+      return `
+      <tr class="hover:bg-canvas/60">
+        <td class="py-2.5 pr-3 font-semibold text-charcoal">${escapeHtml(r.item_name)}</td>
+        <td class="py-2.5 px-3 text-muted">${escapeHtml(r.unit || "")}</td>
+        <td class="py-2.5 px-3 font-mono font-bold text-charcoal">₹${Number(r.current_rate || 0).toLocaleString("en-IN")}</td>
+        <td class="py-2.5 px-3 text-muted">${escapeHtml(trendLabel)}</td>
+        <td class="py-2.5 pl-3 text-right space-x-2">
+          <button type="button" data-rate-edit="${escapeHtml(r.id)}" class="text-primary font-semibold hover:underline">Edit</button>
+          <button type="button" data-rate-del="${escapeHtml(r.id)}" class="text-status-danger font-semibold hover:underline">Delete</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    const lines = [`*${String(state.workspace?.name || "Our Shop").toUpperCase()} - DAILY RATES*`, ""];
+    state.rates.forEach((r) => {
+      const sym = r.trend === "up" ? "▲" : r.trend === "down" ? "▼" : "•";
+      const chg = Number(r.change_amount || 0);
+      const chgTxt = chg ? ` (${sym} ₹${Math.abs(chg).toLocaleString("en-IN")})` : "";
+      lines.push(`• ${r.item_name}: *₹${Number(r.current_rate || 0).toLocaleString("en-IN")}* ${r.unit || ""}${chgTxt}`);
+    });
+    lines.push("", "_Reply to inquire or place an order._");
+    if (preview) preview.textContent = lines.join("\n");
+
+    tbody.querySelectorAll("[data-rate-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = state.rates.find((x) => x.id === btn.getAttribute("data-rate-edit"));
+        if (!item) return;
+        $("rateModalTitle").textContent = "Edit Daily Rate";
+        $("editRateId").value = item.id;
+        $("rateCommodityName").value = item.item_name || "";
+        $("rateUnit").value = item.unit || "per 10g";
+        $("rateValue").value = item.current_rate ?? "";
+        $("rateTrend").value = item.trend || "flat";
+        $("rateChangeAmount").value = item.change_amount ?? 0;
+        openModal("addRateModal");
+      });
+    });
+
+    tbody.querySelectorAll("[data-rate-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await window.chirpdesk.deleteRateAlert(btn.getAttribute("data-rate-del"));
+          showToast("Rate deleted", "success");
+          await loadRateAlerts();
+        } catch (err) {
+          handleApiError(err);
+        }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 6: Contacts & CSV Import
+  // ---------------------------------------------------------------------------
+  async function loadDirectoryContacts() {
+    try {
+      const res = await window.chirpdesk.listContacts({
+        filter: state.contactsFilter,
+        search: state.contactsSearch
+      });
+      const rows = res.contacts || [];
+      const tbody = $("contactsTableBody");
+      if (!tbody) return;
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-muted">No contacts found. Add a contact or import a CSV file.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((c) => {
+        const tagsHtml = (c.tags || [])
+          .map((t) => `<span class="px-2 py-0.5 rounded-full bg-canvas border border-card-border text-[10px]">${escapeHtml(t)}</span>`)
+          .join(" ");
+        const isNeedsHuman = c.status === "needs_human";
+        return `
+          <tr class="hover:bg-canvas/60">
+            <td class="py-2.5 pr-3">
+              <p class="font-bold text-charcoal">${escapeHtml(c.full_name)}</p>
+              <p class="text-[10px] text-muted">${escapeHtml(c.city || "India")}</p>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-charcoal">${escapeHtml(c.phone_number)}</td>
+            <td class="py-2.5 px-3">
+              ${c.eligible_24h
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200">24h Open</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] bg-canvas border border-card-border text-muted">Closed</span>`}
+            </td>
+            <td class="py-2.5 px-3">
+              <button type="button" data-toggle-optin="${escapeHtml(c.id)}" data-cur-optin="${c.opted_in !== false ? "1" : "0"}"
+                class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${c.opted_in !== false ? "bg-primary-light text-primary-deep border-primary-border" : "bg-canvas text-muted border-card-border"}">
+                ${c.opted_in !== false ? "Opted-in" : "Opted-out"}
+              </button>
+            </td>
+            <td class="py-2.5 px-3"><div class="flex flex-wrap gap-1">${tagsHtml}</div></td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${isNeedsHuman ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : "bg-primary-light text-primary-deep"}">
+                ${isNeedsHuman ? "Needs Human" : "AI Auto"}
+              </span>
+            </td>
+            <td class="py-2.5 pl-3 text-right">
+              <button type="button" data-open-chat="${escapeHtml(c.id)}"
+                class="text-primary font-semibold hover:underline">
+                Open Chat →
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll("[data-open-chat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeContactId = btn.getAttribute("data-open-chat");
+          navigate("inbox");
+        });
+      });
+
+      tbody.querySelectorAll("[data-toggle-optin]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const cid = btn.getAttribute("data-toggle-optin");
+          const cur = btn.getAttribute("data-cur-optin") === "1";
+          try {
+            await window.chirpdesk.patchContact(cid, { opted_in: !cur });
+            await loadDirectoryContacts();
+          } catch (err) {
+            handleApiError(err);
+          }
+        });
+      });
+    } catch (err) {
+      handleApiError(err, "Failed to load Contacts");
+    }
+  }
+
+  function parseCsvText(csvText) {
+    const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return [];
+
+    const splitLine = (line) => {
+      const cells = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          cells.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
     };
 
-    const info = titles[viewName] || { title: 'Chirpdesk', sub: 'WhatsApp AI Automation' };
-    el.pageTitle.textContent = info.title;
-    el.pageSubtitle.textContent = info.sub;
+    const headerCells = splitLine(lines[0]).map((h) => h.toLowerCase());
+    const hasHeader = headerCells.some((h) => ["name", "full_name", "phone", "phone_number", "mobile"].includes(h));
+    const startIdx = hasHeader ? 1 : 0;
 
-    window.location.hash = viewName;
-    closeMobileDrawer();
+    const colIdx = {
+      name: hasHeader ? headerCells.findIndex((h) => h.includes("name")) : 0,
+      phone: hasHeader ? headerCells.findIndex((h) => h.includes("phone") || h.includes("mobile") || h.includes("whatsapp")) : 1,
+      city: hasHeader ? headerCells.findIndex((h) => h.includes("city")) : 2,
+      tags: hasHeader ? headerCells.findIndex((h) => h.includes("tag")) : 3
+    };
 
-    // Handle view-specific initializations
-    if (viewName === 'inbox') {
-      if (subParam) {
-        setInboxFilter(subParam);
+    const parsed = [];
+    for (let i = startIdx; i < lines.length; i++) {
+      const cols = splitLine(lines[i]);
+      const name = cols[colIdx.name >= 0 ? colIdx.name : 0] || "";
+      const phone = cols[colIdx.phone >= 0 ? colIdx.phone : 1] || "";
+      const city = colIdx.city >= 0 ? (cols[colIdx.city] || "India") : "India";
+      const tagsRaw = colIdx.tags >= 0 ? (cols[colIdx.tags] || "") : "";
+      const tags = tagsRaw ? tagsRaw.split(/[;|]/).map((t) => t.trim()).filter(Boolean) : ["Customer"];
+      if (name && phone) {
+        parsed.push({ full_name: name, phone_number: phone, city, tags, opted_in: true });
       }
-      renderInboxContacts();
-      renderChatMessages();
-    } else if (viewName === 'rate-alerts') {
-      renderRateAlerts();
-    } else if (viewName === 'broadcasts') {
-      renderBroadcasts();
-    } else if (viewName === 'contacts') {
-      renderContactsTable();
     }
-
-    if (window.lucide) window.lucide.createIcons();
+    return parsed;
   }
 
-  /**
-   * Multi-Tenant Workspace Switching
-   */
-  async function switchWorkspace(wsId, shouldNotify = true) {
-    currentWorkspace = window.chirpdesk.setWorkspace(wsId);
-    if (!currentWorkspace) return;
+  // ---------------------------------------------------------------------------
+  // VIEW 7: Settings
+  // ---------------------------------------------------------------------------
+  function populateSettingsForms() {
+    const ws = state.workspace || {};
+    const isDemo = Boolean(ws.is_demo);
+    const timings = ws.timings || {};
+    const policies = ws.policies || {};
 
-    // Update Top Bar & Sidebar
-    el.topbarWorkspaceName.textContent = currentWorkspace.name;
-    el.sidebarStoreName.textContent = currentWorkspace.name;
-    el.sidebarWorkspaceBadge.textContent = wsId === 'ws-sharma-jewellers' ? 'Jeweller' : 'Kirana';
+    $("setShopName").value = ws.name || "";
+    $("setShopCategory").value = ws.category === "Jeweller" ? "Jewellery" : (ws.category || "Retail");
+    $("setOwnerName").value = ws.owner_name || "";
+    $("setShopPhone").value = ws.phone || "";
+    $("setShopCity").value = ws.city || "";
+    $("setMapsLink").value = ws.maps_link || "";
+    $("setShopAddress").value = ws.address || "";
+    $("setTimingsSummary").value = timings.summary || "";
+    $("setPaymentMethods").value = Array.isArray(policies.payment_methods)
+      ? policies.payment_methods.join(", ")
+      : (policies.payment_methods || policies.payments || "");
+    $("setDeliveryPolicy").value = policies.delivery_area || policies.delivery || "";
+    $("setReturnPolicy").value = policies.return_policy || policies.returns || "";
 
-    if (wsId === 'ws-sharma-jewellers') {
-      el.overviewUserName.textContent = 'Rajesh Sharma';
-      el.userAvatarInitials.textContent = 'RS';
-      el.wsCheckSharma.classList.remove('hidden');
-      el.wsCheckGupta.classList.add('hidden');
-      activeContactId = 'c-101';
-    } else {
-      el.overviewUserName.textContent = 'Amit Gupta';
-      el.userAvatarInitials.textContent = 'AG';
-      el.wsCheckSharma.classList.add('hidden');
-      el.wsCheckGupta.classList.remove('hidden');
-      activeContactId = 'cg-201';
-    }
+    $("setPhoneNumberId").value = ws.phone_number_id || "";
+    $("setWabaId").value = ws.waba_id || "";
 
-    el.sidebarPlanName.textContent = currentWorkspace.plan;
-    el.sidebarCreditsText.textContent = `${currentWorkspace.creditsLeft.toLocaleString()} / ${currentWorkspace.creditsTotal.toLocaleString()}`;
-    const pct = Math.round((currentWorkspace.creditsLeft / currentWorkspace.creditsTotal) * 100);
-    el.sidebarCreditsBar.style.width = `${pct}%`;
-    el.overviewCreditsPill.textContent = `${currentWorkspace.creditsLeft.toLocaleString()} Credits Left`;
-    el.overviewHealthStatus.textContent = currentWorkspace.healthStatus;
+    // Lock restricted fields cleanly in Demo Mode
+    $("setShopName").disabled = isDemo;
+    $("setShopPhone").disabled = isDemo;
+    $("setPhoneNumberId").disabled = isDemo;
+    $("setWabaId").disabled = isDemo;
+    if ($("settingsWhatsappSubmitBtn")) $("settingsWhatsappSubmitBtn").disabled = isDemo;
 
-    if (el.devWorkspaceId) el.devWorkspaceId.textContent = currentWorkspace.id;
-
-    // Refresh Overview Data
-    await renderOverview();
-    await renderRateAlerts();
-    await renderBroadcasts();
-    await renderContactsTable();
-    await renderSettings();
-
-    // Close dropdown
-    el.workspaceDropdown.classList.add('hidden');
-
-    if (shouldNotify) {
-      showToast(`Switched workspace to ${currentWorkspace.name}`);
-    }
-
-    if (window.lucide) window.lucide.createIcons();
-  }
-
-  /**
-   * Render Overview Page KPIs & Sections
-   */
-  async function renderOverview() {
-    const kpi = await window.chirpdesk.getKpi();
-    const queue = await window.chirpdesk.getQueueHealth();
-    const rates = await window.chirpdesk.getRateAlerts();
-    const activity = await window.chirpdesk.getRecentActivity();
-
-    // KPI row
-    el.kpiQueued.textContent = kpi.queued.toLocaleString();
-    el.kpiSent.textContent = kpi.sent.toLocaleString();
-    el.kpiDelivered.textContent = kpi.delivered.toLocaleString();
-    el.kpiRead.textContent = kpi.read.toLocaleString();
-    el.kpiFailed.textContent = kpi.failed.toLocaleString();
-
-    // Conversion Rings
-    el.rateRingDelivered.textContent = kpi.deliveredRate;
-    el.rateRingRead.textContent = kpi.readRate;
-    el.rateRingReplied.textContent = kpi.repliedRate;
-    el.rateRingFailed.textContent = kpi.failedRate;
-
-    // WhatsApp Connection details
-    el.connQuality.textContent = currentWorkspace.qualityRating;
-    el.connPhone.textContent = `${currentWorkspace.phone} • Verified`;
-    el.connLimit.textContent = currentWorkspace.messagingLimit;
-
-    // Queue Health stat boxes
-    el.queueTotalJobs.textContent = queue.totalJobs.toLocaleString();
-    el.queuePending.textContent = queue.pending.toLocaleString();
-    el.queueProcessed.textContent = queue.processed.toLocaleString();
-    el.queueAvgTime.textContent = queue.avgProcessTime;
-
-    // Queue Status Tiles
-    if (queue.statuses) {
-      queue.statuses.forEach(s => {
-        const id = 'tileCount-' + s.label.toLowerCase();
-        const tile = document.getElementById(id);
-        if (tile) tile.textContent = s.count.toLocaleString();
-      });
-    }
-
-    // Today's Rate Alerts Card
-    el.overviewRateScheduled.textContent = `Next scheduled send: ${rates.nextScheduledTime} • ${rates.recipientCount} Subscribed`;
-    renderOverviewRateItems(rates.items);
-
-    // AI Resolution
-    el.overviewAiRate.textContent = kpi.aiResolutionRate;
-    el.overviewNeedsHumanBadge.textContent = `${kpi.needsHumanCount} chats waiting for your staff`;
-    el.sidebarUnreadBadge.textContent = kpi.needsHumanCount;
-
-    // Recent Activity Feed
-    renderActivityFeed(activity);
-  }
-
-  function renderOverviewRateItems(items) {
-    if (!el.overviewRatesContainer || !items) return;
-    el.overviewRatesContainer.innerHTML = items.map(item => `
-      <div class="p-3 bg-canvas/70 rounded-brand-sm border border-card-border space-y-1">
-        <div class="flex items-center justify-between">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted truncate">${item.name}</span>
-          <span class="text-[10px] font-bold ${item.trend === 'up' ? 'text-status-success' : (item.trend === 'down' ? 'text-status-danger' : 'text-muted')}">
-            ${item.change}
-          </span>
-        </div>
-        <p class="text-lg font-extrabold text-charcoal">${item.rate}</p>
-        <span class="text-[10px] text-muted block">${item.unit}</span>
-      </div>
-    `).join('');
-  }
-
-  function renderActivityFeed(activity) {
-    if (!el.overviewActivityList || !activity) return;
-    el.overviewActivityList.innerHTML = activity.map(item => `
-      <div class="p-3 bg-canvas/40 rounded-brand-sm border border-card-border flex items-start justify-between gap-3 text-xs">
-        <div class="flex items-start gap-2.5">
-          <div class="w-7 h-7 rounded-full bg-slate-subtle text-slate-accent flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="${item.type === 'broadcast' ? 'send' : (item.type === 'chat' ? 'message-circle' : 'activity')}" class="w-3.5 h-3.5"></i>
-          </div>
-          <div>
-            <p class="font-bold text-charcoal">${item.title}</p>
-            <p class="text-muted text-[11px] mt-0.5">${item.desc}</p>
-          </div>
-        </div>
-        <span class="text-[10px] text-muted shrink-0">${item.time}</span>
-      </div>
-    `).join('');
-  }
-
-  /**
-   * Inbox & Live Chat Module
-   */
-  async function renderInboxContacts() {
-    if (!el.inboxContactList) return;
-    const contacts = await window.chirpdesk.getContacts(activeInboxFilter);
-
-    if (contacts.length === 0) {
-      el.inboxContactList.innerHTML = `
-        <div class="p-6 text-center text-xs text-muted">
-          <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
-          <p class="font-bold">No conversations found</p>
-          <p class="text-[11px]">All caught up with this filter.</p>
-        </div>
-      `;
-      if (window.lucide) window.lucide.createIcons();
-      return;
-    }
-
-    el.inboxContactList.innerHTML = contacts.map(c => `
-      <div class="contact-item p-3 cursor-pointer hover:bg-canvas transition ${c.id === activeContactId ? 'bg-primary-light/80 border-l-[3px] border-primary text-primary' : 'border-l-[3px] border-transparent'}" data-id="${c.id}">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-2.5 overflow-hidden">
-            <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0">
-              ${c.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
-            </div>
-            <div class="truncate">
-              <p class="text-xs font-bold text-charcoal truncate">${c.name}</p>
-              <p class="text-[11px] text-muted truncate">${c.notes || c.phone}</p>
-            </div>
-          </div>
-          <span class="text-[9px] text-muted shrink-0">${c.lastActive}</span>
-        </div>
-        <div class="mt-2 flex items-center justify-between text-[10px]">
-          <span class="px-2 py-0.5 rounded font-semibold ${c.status === 'needs_human' ? 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]' : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'}">
-            ${c.status === 'needs_human' ? 'Needs Human' : 'AI Handled'}
-          </span>
-          <span class="text-muted font-medium">${c.assignedTo || 'Unassigned'}</span>
-        </div>
-      </div>
-    `).join('');
-
-    // Attach click handlers to contact cards
-    document.querySelectorAll('.contact-item').forEach(card => {
-      card.addEventListener('click', () => {
-        activeContactId = card.getAttribute('data-id');
-        renderInboxContacts();
-        renderChatHeader();
-        renderChatMessages();
-      });
-    });
-
-    renderChatHeader();
-    if (window.lucide) window.lucide.createIcons();
-  }
-
-  async function renderChatHeader() {
-    const contacts = await window.chirpdesk.getContacts('all');
-    const contact = contacts.find(c => c.id === activeContactId) || contacts[0];
-    if (!contact) return;
-
-    el.chatActiveAvatar.textContent = contact.name.split(' ').map(n => n[0]).join('').substring(0, 2);
-    el.chatActiveName.textContent = contact.name;
-    el.chatActivePhone.textContent = `${contact.phone} • ${contact.city || 'Verified'}`;
-    el.chatAiToggle.checked = (contact.status !== 'needs_human');
-
-    // Right details panel
-    el.detailsAvatar.textContent = contact.name.split(' ').map(n => n[0]).join('').substring(0, 2);
-    el.detailsName.textContent = contact.name;
-    el.detailsPhone.textContent = contact.phone;
-    el.detailsCity.textContent = contact.city || 'India';
-    el.detailsNotesInput.value = contact.notes || '';
-
-    if (contact.tags && el.detailsTagsContainer) {
-      el.detailsTagsContainer.innerHTML = contact.tags.map(t => `
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]">${t}</span>
-      `).join('');
-    }
-  }
-
-  async function renderChatMessages() {
-    if (!el.chatMessagesContainer) return;
-    const messages = await window.chirpdesk.getMessages(activeContactId);
-
-    if (messages.length === 0) {
-      el.chatMessagesContainer.innerHTML = `
-        <div class="h-full flex flex-col items-center justify-center text-muted text-xs space-y-1">
-          <i data-lucide="message-square" class="w-8 h-8 opacity-40"></i>
-          <p class="font-bold">No messages yet</p>
-          <p class="text-[11px]">Type below to send a WhatsApp message.</p>
-        </div>
-      `;
-      if (window.lucide) window.lucide.createIcons();
-      return;
-    }
-
-    el.chatMessagesContainer.innerHTML = `
-      <div class="text-center my-2">
-        <span class="px-3 py-1 rounded-full bg-card border border-card-border text-[10px] font-bold text-muted uppercase">
-          Today
-        </span>
-      </div>
-    ` + messages.map(m => {
-      if (m.type === 'system_event') {
-        return `
-          <div class="p-2.5 rounded-brand-sm bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800 text-[11px] text-[#92400E] dark:text-amber-200 flex items-center gap-2">
-            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-amber-600"></i>
-            <span>${m.text}</span>
-          </div>
-        `;
-      }
-
-      const isMe = m.sender === 'agent' || m.sender === 'ai';
-      return `
-        <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
-          <div class="max-w-[85%] sm:max-w-[75%] p-3 rounded-brand-sm ${isMe ? 'bg-[#EFF6FF] dark:bg-primary-deep/30 border border-[#BFDBFE] dark:border-primary-deep text-[#1E3A8A] dark:text-blue-100' : 'bg-white dark:bg-card border border-card-border text-charcoal'} shadow-xs">
-            <p class="leading-relaxed whitespace-pre-line">${m.text}</p>
-            <div class="flex items-center justify-end gap-1 text-[9px] text-muted mt-1.5">
-              <span>${m.time}</span>
-              ${m.sender === 'ai' ? '<span class="font-bold text-primary">• AI Assistant</span>' : ''}
-              ${isMe ? '<i data-lucide="check-check" class="w-3.5 h-3.5 text-primary"></i>' : ''}
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    // Auto-scroll to bottom
-    el.chatMessagesContainer.scrollTop = el.chatMessagesContainer.scrollHeight;
-    if (window.lucide) window.lucide.createIcons();
-  }
-
-  function setInboxFilter(filter) {
-    activeInboxFilter = filter;
-    document.querySelectorAll('.inbox-filter-tab').forEach(t => {
-      if (t.getAttribute('data-filter') === filter) {
-        t.className = 'inbox-filter-tab active px-3 py-1 rounded-full bg-primary text-white font-bold';
+    const waBadge = $("settingsWaBadge");
+    if (waBadge) {
+      if (isDemo) {
+        waBadge.textContent = "Demo Locked";
+        waBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary-light text-primary-deep border border-primary-border";
+      } else if (ws.whatsapp_connected) {
+        waBadge.textContent = "Connected";
+        waBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
       } else {
-        t.className = 'inbox-filter-tab px-3 py-1 rounded-full text-muted hover:text-charcoal hover:bg-canvas font-semibold';
+        waBadge.textContent = "Not Connected";
+        waBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200";
       }
+    }
+
+    $("settingsWebhookUrl").textContent = `${window.chirpdesk.backendUrl}/webhook`;
+
+    $("setAiEnabled").checked = ws.ai_enabled !== false;
+    $("setAiLanguage").value = ws.language || "Hinglish";
+    $("setAiTone").value = ws.tone || "friendly";
+    $("setAiFallbackMsg").value = ws.ai_fallback_message || "Namaste! Main abhi owner se pooch kar batata hoon.";
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4-Step Self-Serve Onboarding Wizard
+  // ---------------------------------------------------------------------------
+  function addOnboardingProductRow(name = "", details = "") {
+    const container = $("obProductRows");
+    if (!container) return;
+    const row = document.createElement("div");
+    row.className = "grid grid-cols-1 sm:grid-cols-12 gap-2 items-center ob-prod-row";
+    row.innerHTML = `
+      <input type="text" placeholder="Product / Service Name" value="${escapeHtml(name)}"
+        class="sm:col-span-5 px-3 py-2 bg-canvas border border-card-border rounded-lg ob-prod-name">
+      <input type="text" placeholder="Price, variants, warranty or making charge" value="${escapeHtml(details)}"
+        class="sm:col-span-6 px-3 py-2 bg-canvas border border-card-border rounded-lg ob-prod-details">
+      <button type="button" class="sm:col-span-1 text-muted hover:text-status-danger text-xs font-bold ob-prod-remove">✕</button>
+    `;
+    row.querySelector(".ob-prod-remove").addEventListener("click", () => row.remove());
+    container.appendChild(row);
+  }
+
+  function renderOnboardingStep() {
+    const step = state.onboardingStep;
+    const titles = {
+      1: "Tell us about your shop",
+      2: "Set timings & policies",
+      3: "What do you sell?",
+      4: "FAQs, tone & fallback"
+    };
+    $("obStepPill").textContent = `Step ${step} of 4`;
+    $("obStepTitle").textContent = titles[step] || "";
+    $("obProgressBar").style.width = `${step * 25}%`;
+
+    [1, 2, 3, 4].forEach((n) => {
+      $(`obStep${n}`).classList.toggle("hidden", n !== step);
     });
-    renderInboxContacts();
+    $("obBackBtn").classList.toggle("hidden", step === 1);
+    $("obNextBtn").textContent = step === 4 ? "Finish & Launch Dashboard" : "Save & Continue";
   }
 
-  /**
-   * Rate Alerts Page Logic
-   */
-  async function renderRateAlerts() {
-    const alerts = await window.chirpdesk.getRateAlerts();
-    if (!el.rateAlertsEditorTbody || !alerts) return;
+  function openOnboardingWizard() {
+    const ws = state.workspace || {};
+    state.onboardingStep = 1;
+    $("obShopName").value = ws.name || "";
+    $("obCategory").value = ws.category || "Retail";
+    $("obOwnerName").value = ws.owner_name || "";
+    $("obPhone").value = ws.phone || "";
+    $("obCity").value = ws.city || "";
+    $("obMapsLink").value = ws.maps_link || "";
+    $("obAddress").value = ws.address || "";
 
-    el.rateAlertsEditorTbody.innerHTML = alerts.items.map(item => `
-      <tr class="hover:bg-canvas/50 transition">
-        <td class="py-3 px-3 font-bold text-charcoal">${item.name}</td>
-        <td class="py-3 px-3">
-          <div class="flex items-center gap-1">
-            <input 
-              type="text" 
-              class="rate-input w-28 px-2 py-1 bg-canvas rounded border border-card-border font-bold text-charcoal focus:outline-none focus:ring-1 focus:ring-primary"
-              value="${item.rate}"
-              data-id="${item.id}"
-            >
-          </div>
-        </td>
-        <td class="py-3 px-3 text-muted">${item.unit}</td>
-        <td class="py-3 px-3 font-semibold ${item.trend === 'up' ? 'text-status-success' : 'text-status-danger'}">
-          ${item.change}
-        </td>
-        <td class="py-3 px-3">
-          <button class="save-single-rate-btn px-2.5 py-1 rounded bg-slate-accent text-offwhite text-[11px] font-bold hover:bg-slate-hover" data-id="${item.id}">
-            Save
-          </button>
-        </td>
-      </tr>
-    `).join('');
+    $("obTimingsSummary").value = ws.timings?.summary || "";
+    $("obDelivery").value = ws.policies?.delivery || "";
+    $("obReturns").value = ws.policies?.returns || "";
+    $("obPayments").value = ws.policies?.payments || "Cash, UPI (GPay / PhonePe)";
 
-    // Attach inline save events
-    document.querySelectorAll('.save-single-rate-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const input = document.querySelector(`.rate-input[data-id="${id}"]`);
-        if (input) {
-          await window.chirpdesk.updateRateAlertItem(id, input.value);
-          showToast(`Updated ${id} to ${input.value}`);
-          updateLiveRatePreview();
-        }
-      });
-    });
+    $("obLanguage").value = ws.language || "Hinglish";
+    $("obTone").value = ws.tone || "friendly";
+    $("obFallbackMsg").value = ws.ai_fallback_message || "Namaste! Iske baare mein main apne owner se check karke abhi batata hoon.";
 
-    updateLiveRatePreview();
-  }
-
-  async function updateLiveRatePreview() {
-    const alerts = await window.chirpdesk.getRateAlerts();
-    if (!el.liveRatePreviewText || !alerts) return;
-
-    const formattedLines = alerts.items.map(i => `• ${i.name}: ${i.rate} ${i.unit} (${i.change})`).join('\n');
-    el.liveRatePreviewText.textContent = `🌟 *${currentWorkspace.name.toUpperCase()} - DAILY RATES* 🌟\nDate: 24 Nov 2026\n\n${formattedLines}\n\n_100% BIS Hallmarked. Visit our showroom or reply 1 for digital catalogue._`;
-  }
-
-  /**
-   * Broadcasts Page Logic
-   */
-  async function renderBroadcasts() {
-    const list = await window.chirpdesk.getBroadcasts();
-    if (!el.broadcastHistoryTbody) return;
-
-    el.broadcastHistoryTbody.innerHTML = list.map(b => `
-      <tr class="hover:bg-canvas/50 transition">
-        <td class="py-3 px-4 font-bold text-charcoal">${b.name}</td>
-        <td class="py-3 px-4 text-muted font-mono text-[11px]">${b.templateName}</td>
-        <td class="py-3 px-4 font-bold text-charcoal">${b.audience}</td>
-        <td class="py-3 px-4 text-status-success font-semibold">${b.delivered}</td>
-        <td class="py-3 px-4 text-primary font-semibold">${b.read}</td>
-        <td class="py-3 px-4">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${b.status === 'Completed' ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]' : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'}">
-            ${b.status}
-          </span>
-        </td>
-      </tr>
-    `).join('');
-  }
-
-  /**
-   * Contacts Table Logic
-   */
-  async function renderContactsTable() {
-    const contacts = await window.chirpdesk.getContacts('all');
-    if (!el.contactsTableTbody) return;
-
-    el.contactsTableTbody.innerHTML = contacts.map(c => `
-      <tr class="hover:bg-canvas/50 transition">
-        <td class="py-3 px-4 font-bold text-charcoal">${c.name}</td>
-        <td class="py-3 px-4 font-mono text-muted">${c.phone}</td>
-        <td class="py-3 px-4 text-charcoal">${c.city || '—'}</td>
-        <td class="py-3 px-4">
-          <div class="flex flex-wrap gap-1">
-            ${(c.tags || []).map(t => `<span class="px-1.5 py-0.2 rounded bg-card border border-card-border text-[9px] font-bold">${t}</span>`).join('')}
-          </div>
-        </td>
-        <td class="py-3 px-4 text-muted">${c.assignedTo || 'AI Bot'}</td>
-        <td class="py-3 px-4">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${c.status === 'needs_human' ? 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]' : 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'}">
-            ${c.status === 'needs_human' ? 'Needs Human' : 'Active'}
-          </span>
-        </td>
-      </tr>
-    `).join('');
-  }
-
-  /**
-   * Settings Page Logic
-   */
-  async function renderSettings() {
-    if (!currentWorkspace) return;
-    if (el.settingsWabaId) el.settingsWabaId.value = `${currentWorkspace.wabaId} (Verified)`;
-    if (el.settingsPhoneId) el.settingsPhoneId.value = `${currentWorkspace.phoneNumberId} (Active)`;
-    if (el.settingsLegalName) el.settingsLegalName.textContent = currentWorkspace.legalName;
-    if (el.settingsGstin) el.settingsGstin.textContent = currentWorkspace.gstin;
-    if (el.settingsCity) el.settingsCity.textContent = currentWorkspace.city;
-  }
-
-  /**
-   * Setup Event Listeners
-   */
-  function setupEventListeners() {
-    // Nav Click Handlers
-    el.navItems.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const view = btn.getAttribute('data-view');
-        const sub = btn.getAttribute('data-sub');
-        navigate(view, sub);
-      });
-    });
-
-    // Expandable Contacts Submenu
-    if (el.contactsExpandBtn) {
-      el.contactsExpandBtn.addEventListener('click', () => {
-        const isHidden = el.contactsSubmenu.classList.contains('hidden');
-        if (isHidden) {
-          el.contactsSubmenu.classList.remove('hidden');
-          el.contactsChevron.style.transform = 'rotate(180deg)';
-        } else {
-          el.contactsSubmenu.classList.add('hidden');
-          el.contactsChevron.style.transform = 'rotate(0deg)';
-        }
-      });
-    }
-
-    // Mobile Drawer
-    if (el.openDrawerBtn) el.openDrawerBtn.addEventListener('click', openMobileDrawer);
-    if (el.closeDrawerBtn) el.closeDrawerBtn.addEventListener('click', closeMobileDrawer);
-    if (el.mobileDrawerOverlay) el.mobileDrawerOverlay.addEventListener('click', closeMobileDrawer);
-
-    // Dark Mode Toggle
-    if (el.themeToggleBtn) el.themeToggleBtn.addEventListener('click', toggleTheme);
-
-    // Workspace Switcher Dropdown
-    if (el.workspaceSwitcherBtn) {
-      el.workspaceSwitcherBtn.addEventListener('click', () => {
-        el.workspaceDropdown.classList.toggle('hidden');
-      });
-    }
-
-    document.querySelectorAll('.workspace-select-item').forEach(item => {
-      item.addEventListener('click', () => {
-        const ws = item.getAttribute('data-ws');
-        switchWorkspace(ws);
-      });
-    });
-
-    // Notifications popover
-    if (el.notificationBellBtn) {
-      el.notificationBellBtn.addEventListener('click', () => {
-        el.notificationPopover.classList.toggle('hidden');
-      });
-    }
-
-    // Developer API modal
-    if (el.devModalTrigger) {
-      el.devModalTrigger.addEventListener('click', () => {
-        el.devModal.classList.remove('hidden');
-      });
-    }
-    if (el.closeDevModalBtn) el.closeDevModalBtn.addEventListener('click', () => el.devModal.classList.add('hidden'));
-    if (el.devModalOkBtn) el.devModalOkBtn.addEventListener('click', () => el.devModal.classList.add('hidden'));
-
-    // Tour modal
-    if (el.takeTourBtn) el.takeTourBtn.addEventListener('click', startTour);
-    if (el.closeTourModalBtn) el.closeTourModalBtn.addEventListener('click', closeTour);
-    if (el.tourNextBtn) el.tourNextBtn.addEventListener('click', nextTourStep);
-    if (el.tourPrevBtn) el.tourPrevBtn.addEventListener('click', prevTourStep);
-
-    // Inbox Filters
-    document.querySelectorAll('.inbox-filter-tab').forEach(t => {
-      t.addEventListener('click', () => {
-        setInboxFilter(t.getAttribute('data-filter'));
-      });
-    });
-
-    // Chat Composer Form
-    if (el.chatComposerForm) {
-      el.chatComposerForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const text = el.chatMessageInput.value.trim();
-        if (!text) return;
-        el.chatMessageInput.value = '';
-        await window.chirpdesk.sendMessage(activeContactId, text, 'agent');
-        renderChatMessages();
-      });
-    }
-
-    // AI Takeover Switch
-    if (el.chatAiToggle) {
-      el.chatAiToggle.addEventListener('change', async () => {
-        const isAiActive = el.chatAiToggle.checked;
-        await window.chirpdesk.toggleHumanTakeover(activeContactId, !isAiActive);
-        showToast(isAiActive ? 'AI Bot enabled for this customer' : 'Human staff took over this chat');
-      });
-    }
-
-    // Quick Reply Buttons
-    document.querySelectorAll('.quick-reply-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (el.chatMessageInput) {
-          el.chatMessageInput.value = btn.textContent.trim();
-          el.chatMessageInput.focus();
-        }
-      });
-    });
-
-    // Lookbook button
-    const lookbookBtn = document.getElementById('sendLookbookTemplateBtn');
-    if (lookbookBtn) {
-      lookbookBtn.addEventListener('click', async () => {
-        await window.chirpdesk.sendMessage(
-          activeContactId,
-          "🌟 Sharma Jewellers: Hamara Bridal Collection 2026 Catalogue PDF (4MB) send kiya gaya hai. Reply '1' to book video consultation.",
-          'agent'
-        );
-        showToast('Lookbook PDF dispatched to customer WhatsApp!');
-      });
-    }
-
-    // Broadcast Dispatch button
-    if (el.dispatchBroadcastBtn) {
-      el.dispatchBroadcastBtn.addEventListener('click', async () => {
-        const name = document.getElementById('bcCampaignName').value || 'Festive Broadcast';
-        const tpl = document.getElementById('bcTemplateSelect').value;
-        await window.chirpdesk.createBroadcast({
-          name,
-          templateName: tpl,
-          audience: '1,420 Subscribed Contacts',
-          scheduledAt: 'Scheduled for 10:30 AM IST'
-        });
-        showToast(`Campaign "${name}" scheduled successfully via Meta Cloud API!`);
-        renderBroadcasts();
-      });
-    }
-
-    // Rate Alerts: Send Test button
-    const testAlertBtn = document.getElementById('overviewSendTestAlertBtn');
-    if (testAlertBtn) {
-      testAlertBtn.addEventListener('click', () => {
-        showToast('Simulated test bullion alert dispatched to your WhatsApp (+91 98201 54321)!');
-      });
-    }
-
-    const testDirectBtn = document.getElementById('sendTestRateAlertDirectBtn');
-    if (testDirectBtn) {
-      testDirectBtn.addEventListener('click', () => {
-        showToast('Sample formatted rate alert sent to your WhatsApp number!');
-      });
-    }
-
-    const saveRatesBtn = document.getElementById('saveAllRatesBtn');
-    if (saveRatesBtn) {
-      saveRatesBtn.addEventListener('click', () => {
-        showToast("Today's rates saved and morning broadcast scheduled for 10:30 AM IST!");
-      });
-    }
-
-    // Copy Webhook Button
-    const copyWebhookBtn = document.getElementById('copyWebhookBtn');
-    if (copyWebhookBtn) {
-      copyWebhookBtn.addEventListener('click', () => {
-        navigator.clipboard.writeText('https://api.chirpdesk.in/v1/webhooks/meta-cloud-events');
-        showToast('Meta Cloud Webhook URL copied to clipboard!');
-      });
-    }
-
-    // AI Test Bot Simulator
-    const aiTestChatForm = document.getElementById('aiTestChatForm');
-    const aiTestInput = document.getElementById('aiTestInput');
-    const aiTestChatStream = document.getElementById('aiTestChatStream');
-
-    if (aiTestChatForm && aiTestInput && aiTestChatStream) {
-      aiTestChatForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const q = aiTestInput.value.trim();
-        if (!q) return;
-        aiTestInput.value = '';
-
-        // Append user bubble
-        const userDiv = document.createElement('div');
-        userDiv.className = 'flex justify-end';
-        userDiv.innerHTML = `
-          <div class="bg-card border border-card-border p-2.5 rounded-brand-sm rounded-tr-none max-w-[85%]">
-            <p class="text-charcoal">${q}</p>
-            <span class="text-[9px] text-muted block text-right mt-1">You</span>
-          </div>
-        `;
-        aiTestChatStream.appendChild(userDiv);
-        aiTestChatStream.scrollTop = aiTestChatStream.scrollHeight;
-
-        // Simulate intelligent Hinglish response
-        setTimeout(() => {
-          let reply = "Namaste ji! Sharma Jewellers me aapka swagat hai. Kripya batayein hum aapki kya sahayata kar sakte hain?";
-          const lower = q.toLowerCase();
-          if (lower.includes('rate') || lower.includes('gold') || lower.includes('sona') || lower.includes('bhav')) {
-            reply = "Namaste! 🙏 Aaj ka 22K Hallmarked Gold rate ₹71,920/10g hai aur 24K rate ₹78,450/10g hai. Kya aap design catalogue dekhna chahenge?";
-          } else if (lower.includes('time') || lower.includes('timing') || lower.includes('khula') || lower.includes('open')) {
-            reply = "Hamara MI Road showroom subah 10:00 AM se raat 8:30 PM tak open rehta hai (Monday to Saturday).";
-          } else if (lower.includes('discount') || lower.includes('making') || lower.includes('banwai')) {
-            reply = "Wedding season me flat 9% making charges chal rahe hain! Special wedding budget ke liye main aapki chat hamare store owner Rajesh Sharma ji ko transfer kar raha hoon.";
-          }
-
-          const botDiv = document.createElement('div');
-          botDiv.className = 'flex justify-start';
-          botDiv.innerHTML = `
-            <div class="bg-canvas border border-slate-accent/30 p-2.5 rounded-brand-sm rounded-tl-none max-w-[85%]">
-              <p class="text-charcoal">${reply}</p>
-              <span class="text-[9px] text-slate-accent block text-right mt-1">Bot • Hinglish NLP</span>
-            </div>
-          `;
-          aiTestChatStream.appendChild(botDiv);
-          aiTestChatStream.scrollTop = aiTestChatStream.scrollHeight;
-        }, 800);
-      });
-    }
-
-    // Close popovers on click outside
-    document.addEventListener('click', (e) => {
-      if (el.workspaceDropdown && !el.workspaceDropdown.contains(e.target) && !el.workspaceSwitcherBtn.contains(e.target)) {
-        el.workspaceDropdown.classList.add('hidden');
-      }
-      if (el.notificationPopover && !el.notificationPopover.contains(e.target) && !el.notificationBellBtn.contains(e.target)) {
-        el.notificationPopover.classList.add('hidden');
-      }
-    });
-  }
-
-  function openMobileDrawer() {
-    el.appSidebar.classList.remove('-translate-x-full');
-    el.mobileDrawerOverlay.classList.remove('hidden');
-  }
-
-  function closeMobileDrawer() {
-    el.appSidebar.classList.add('-translate-x-full');
-    el.mobileDrawerOverlay.classList.add('hidden');
-  }
-
-  /**
-   * Tour Guide Logic
-   */
-  const tourSteps = [
-    {
-      title: "Guided Tour: Overview & KPIs (Step 1 of 4)",
-      content: "<p><strong>Welcome to Chirpdesk!</strong> This overview shows 30-day message metrics, queue latency, and live delivery rates verified directly with Meta Cloud API servers.</p><p>Check the 5 KPI cards at the top for Queued, Sent, Delivered, Read, and Failed dispatches.</p>"
-    },
-    {
-      title: "Guided Tour: Shared Team Inbox (Step 2 of 4)",
-      content: "<p><strong>Never miss an inquiry:</strong> Multiple store staff can reply to customers simultaneously from your shop's single official WhatsApp number.</p><p>The AI automatically handles common FAQs in Hindi and Hinglish. If a customer negotiates or asks complex questions, click <em>'Take over from AI'</em> to respond personally.</p>"
-    },
-    {
-      title: "Guided Tour: Daily Rate Alerts (Step 3 of 4)",
-      content: "<p><strong>Automate morning commodity alerts:</strong> Enter today's 24K, 22K gold or silver prices in seconds.</p><p>Chirpdesk broadcasts a beautifully formatted WhatsApp alert to all registered buyers at 10:30 AM with zero risk of number bans.</p>"
-    },
-    {
-      title: "Guided Tour: Multi-Tenant Switching (Step 4 of 4)",
-      content: "<p><strong>Multi-Branch Architecture:</strong> Use the workspace switcher in the top right to toggle between <em>Sharma Jewellers</em> (Jaipur Bullion) and <em>Gupta General Store</em> (Indore Kirana).</p><p>All database queries and settings are securely isolated by <code>workspace_id</code>.</p>"
-    }
-  ];
-
-  function startTour() {
-    tourStep = 1;
-    renderTourStep();
-    el.tourModal.classList.remove('hidden');
-  }
-
-  function renderTourStep() {
-    const s = tourSteps[tourStep - 1];
-    el.tourStepTitle.textContent = s.title;
-    el.tourStepContent.innerHTML = s.content;
-    el.tourPrevBtn.disabled = (tourStep === 1);
-    el.tourPrevBtn.style.opacity = (tourStep === 1) ? '0.5' : '1';
-    el.tourNextBtn.textContent = (tourStep === tourSteps.length) ? 'Finish Tour' : 'Next Step';
-  }
-
-  function nextTourStep() {
-    if (tourStep < tourSteps.length) {
-      tourStep++;
-      renderTourStep();
+    const rowsEl = $("obProductRows");
+    rowsEl.innerHTML = "";
+    if ($("obCategory").value === "Jewellery") {
+      addOnboardingProductRow("22K Gold Jewellery", "916 BIS HUID hallmarked; making charges starting 10%");
+      addOnboardingProductRow("Silver Pooja & Gift Articles", "999 & 925 pure silver with exchange bill");
     } else {
-      closeTour();
-      showToast('Tour completed! You are ready to explore Chirpdesk.');
+      addOnboardingProductRow("", "");
+      addOnboardingProductRow("", "");
+    }
+
+    renderOnboardingStep();
+    openModal("onboardingModal");
+  }
+
+  async function advanceOnboardingWizard() {
+    const step = state.onboardingStep;
+    const nextBtn = $("obNextBtn");
+    nextBtn.disabled = true;
+
+    try {
+      if (step === 1) {
+        const name = $("obShopName").value.trim();
+        if (!name) {
+          showToast("Please enter your shop name", "warning");
+          return;
+        }
+        const res = await window.chirpdesk.updateWorkspace({
+          name,
+          category: $("obCategory").value,
+          owner_name: $("obOwnerName").value.trim(),
+          phone: $("obPhone").value.trim(),
+          city: $("obCity").value.trim(),
+          maps_link: $("obMapsLink").value.trim(),
+          address: $("obAddress").value.trim()
+        });
+        state.workspace = res.workspace;
+        renderWorkspaceChrome();
+        state.onboardingStep = 2;
+        renderOnboardingStep();
+        return;
+      }
+
+      if (step === 2) {
+        const res = await window.chirpdesk.updateWorkspace({
+          timings: { summary: $("obTimingsSummary").value.trim() },
+          policies: {
+            delivery: $("obDelivery").value.trim(),
+            returns: $("obReturns").value.trim(),
+            payments: $("obPayments").value.trim()
+          }
+        });
+        state.workspace = res.workspace;
+        state.onboardingStep = 3;
+        renderOnboardingStep();
+        return;
+      }
+
+      if (step === 3) {
+        const items = [];
+        document.querySelectorAll(".ob-prod-row").forEach((row) => {
+          const title = row.querySelector(".ob-prod-name")?.value.trim();
+          const content = row.querySelector(".ob-prod-details")?.value.trim();
+          if (title && content) {
+            items.push({ type: "product", title, content, is_active: true });
+          }
+        });
+        if (items.length) {
+          await window.chirpdesk.batchCreateMemory(items);
+        }
+        state.onboardingStep = 4;
+        renderOnboardingStep();
+        return;
+      }
+
+      if (step === 4) {
+        const q1 = $("obFaqQ1").value.trim();
+        const a1 = $("obFaqA1").value.trim();
+        if (q1 && a1) {
+          await window.chirpdesk.createMemory({ type: "faq", title: q1, content: a1, is_active: true });
+        }
+        const res = await window.chirpdesk.updateWorkspace({
+          language: $("obLanguage").value,
+          tone: $("obTone").value,
+          ai_fallback_message: $("obFallbackMsg").value.trim(),
+          onboarding_completed: true
+        });
+        state.workspace = res.workspace;
+        renderWorkspaceChrome();
+        closeModal("onboardingModal");
+        showToast("Shop setup complete! Your AI assistant is ready.", "success");
+        await loadOverview();
+      }
+    } catch (err) {
+      handleApiError(err, "Could not save onboarding step");
+    } finally {
+      nextBtn.disabled = false;
     }
   }
 
-  function prevTourStep() {
-    if (tourStep > 1) {
-      tourStep--;
-      renderTourStep();
+  // ---------------------------------------------------------------------------
+  // Bind All Interactive Event Listeners
+  // ---------------------------------------------------------------------------
+  function bindEvents() {
+    // Theme & Mobile Navigation
+    $("themeToggleBtn")?.addEventListener("click", toggleTheme);
+    $("mobileMenuBtn")?.addEventListener("click", () => toggleMobileSidebar(true));
+    $("closeMobileSidebarBtn")?.addEventListener("click", () => toggleMobileSidebar(false));
+    $("mobileSidebarOverlay")?.addEventListener("click", () => toggleMobileSidebar(false));
+
+    // Sidebar + Cross-view Links
+    document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => navigate(btn.getAttribute("data-view")));
+    });
+    document.querySelectorAll("[data-goto]").forEach((btn) => {
+      btn.addEventListener("click", () => navigate(btn.getAttribute("data-goto")));
+    });
+    $("whatsappStatusPill")?.addEventListener("click", () => navigate("settings"));
+
+    // Sign Out & Persistent Demo Banner Actions
+    $("signOutBtn")?.addEventListener("click", async () => {
+      await window.chirpdesk.signOut({ isDemo: Boolean(state.workspace?.is_demo) });
+      window.location.href = "login.html";
+    });
+
+    $("demoSignUpBtn")?.addEventListener("click", async () => {
+      await window.chirpdesk.signOut({ isDemo: Boolean(state.workspace?.is_demo) });
+      window.location.href = "login.html?mode=signup";
+    });
+
+    $("demoResetBtn")?.addEventListener("click", async () => {
+      const btn = $("demoResetBtn");
+      btn.disabled = true;
+      btn.textContent = "Resetting...";
+      try {
+        await window.chirpdesk.resetDemoWorkspace();
+        showToast("Demo data restored cleanly!", "success");
+        navigate(state.activeView, false);
+        await loadOverview();
+      } catch (err) {
+        handleApiError(err, "Failed to reset demo data");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Reset demo data";
+      }
+    });
+
+    // Generic Modal Close Buttons
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+    });
+
+    // Onboarding Triggers
+    $("reopenOnboardingBtn")?.addEventListener("click", openOnboardingWizard);
+    $("bannerStartOnboardingBtn")?.addEventListener("click", openOnboardingWizard);
+    $("overviewOnboardingBtn")?.addEventListener("click", openOnboardingWizard);
+    $("settingsReopenOnboardingBtn")?.addEventListener("click", openOnboardingWizard);
+    $("obCloseBtn")?.addEventListener("click", () => closeModal("onboardingModal"));
+    $("obBackBtn")?.addEventListener("click", () => {
+      if (state.onboardingStep > 1) {
+        state.onboardingStep -= 1;
+        renderOnboardingStep();
+      }
+    });
+    $("obNextBtn")?.addEventListener("click", advanceOnboardingWizard);
+    $("obSameEveryDayBtn")?.addEventListener("click", () => {
+      $("obTimingsSummary").value = "Mon–Sat 10:00 AM – 8:30 PM, Sunday Closed";
+    });
+    $("obAddProductRowBtn")?.addEventListener("click", () => addOnboardingProductRow("", ""));
+
+    // Inbox Controls
+    document.querySelectorAll(".inbox-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.inboxFilter = btn.getAttribute("data-inbox-filter");
+        document.querySelectorAll(".inbox-filter-btn").forEach((b) => {
+          const on = b === btn;
+          b.className = on
+            ? "inbox-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-primary text-white"
+            : "inbox-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border";
+        });
+        loadInboxContacts(false);
+      });
+    });
+
+    $("inboxSearchInput")?.addEventListener("input", (e) => {
+      state.inboxSearch = e.target.value;
+      loadInboxContacts(true);
+    });
+
+    document.querySelectorAll("[data-quick-reply]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const inp = $("chatMessageInput");
+        if (inp) {
+          inp.value = btn.getAttribute("data-quick-reply");
+          inp.focus();
+        }
+      });
+    });
+
+    $("aiAutoToggleBtn")?.addEventListener("click", async () => {
+      const contact = state.contacts.find((c) => c.id === state.activeContactId);
+      if (!contact) return;
+      const nextStatus = contact.status === "needs_human" ? "auto_resolved" : "needs_human";
+      try {
+        const res = await window.chirpdesk.patchContact(contact.id, { status: nextStatus });
+        Object.assign(contact, res.contact);
+        renderInboxContacts();
+        updateActiveContactHeaderAndDetails();
+        showToast(nextStatus === "needs_human" ? "AI paused for this chat (Human takeover)" : "AI Auto-Reply resumed", "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("saveContactNotesBtn")?.addEventListener("click", async () => {
+      if (!state.activeContactId) return;
+      try {
+        const res = await window.chirpdesk.patchContact(state.activeContactId, {
+          custom_notes: $("detailNotes").value.trim(),
+          opted_in: $("detailOptedInCheckbox").checked
+        });
+        const idx = state.contacts.findIndex((c) => c.id === state.activeContactId);
+        if (idx >= 0) state.contacts[idx] = { ...state.contacts[idx], ...res.contact };
+        showToast("Customer details saved", "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("addTagBtn")?.addEventListener("click", async () => {
+      const contact = state.contacts.find((c) => c.id === state.activeContactId);
+      if (!contact) return;
+      const newTag = window.prompt("Enter tag name (e.g., VIP Client, Bridal):");
+      if (!newTag || !newTag.trim()) return;
+      const nextTags = Array.from(new Set([...(contact.tags || []), newTag.trim()]));
+      try {
+        const res = await window.chirpdesk.patchContact(contact.id, { tags: nextTags });
+        Object.assign(contact, res.contact);
+        updateActiveContactHeaderAndDetails();
+        showToast("Tag added", "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("chatComposerForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.activeContactId) {
+        showToast("Select a customer first", "warning");
+        return;
+      }
+      const msg = $("chatMessageInput").value.trim();
+      if (!msg) return;
+      const tmpl = $("replyTemplateInput")?.value.trim() || null;
+
+      const sendBtn = $("sendReplyBtn");
+      sendBtn.disabled = true;
+      try {
+        const res = await window.chirpdesk.sendManualReply({
+          contactId: state.activeContactId,
+          message: msg,
+          templateName: tmpl
+        });
+        $("chatMessageInput").value = "";
+        if (res.message) {
+          state.activeMessages.push(res.message);
+          renderChatMessages();
+        } else {
+          await selectInboxContact(state.activeContactId);
+        }
+        if (res.is_demo) {
+          showToast("Demo: not actually sent (logged locally for preview)", "info");
+        } else if (res.status === "meta_error") {
+          showToast(res.meta_result?.error || "Saved in log, but Meta API returned an error.", "warning");
+        } else {
+          showToast("Reply sent via WhatsApp", "success");
+        }
+      } catch (err) {
+        handleApiError(err, "Failed to send WhatsApp reply");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    // Shop Memory Controls
+    document.querySelectorAll(".memory-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.memoryTab = btn.getAttribute("data-memory-tab");
+        document.querySelectorAll(".memory-tab-btn").forEach((b) => {
+          b.className = b === btn
+            ? "memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-primary text-white"
+            : "memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border";
+        });
+        loadMemoryItems();
+      });
+    });
+
+    $("memorySearchInput")?.addEventListener("input", (e) => {
+      state.memorySearch = e.target.value;
+      loadMemoryItems();
+    });
+
+    $("openAddMemoryBtn")?.addEventListener("click", () => {
+      $("memoryModalTitle").textContent = "Add Shop Memory Item";
+      $("memEditId").value = "";
+      $("memItemType").value = state.memoryTab !== "all" ? state.memoryTab : "product";
+      $("memItemTitle").value = "";
+      $("memItemContent").value = "";
+      openModal("memoryItemModal");
+    });
+
+    $("memoryItemForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = $("memEditId").value.trim();
+      const payload = {
+        type: $("memItemType").value,
+        title: $("memItemTitle").value.trim(),
+        content: $("memItemContent").value.trim()
+      };
+      try {
+        if (editId) {
+          await window.chirpdesk.updateMemory(editId, payload);
+          showToast("Memory item updated", "success");
+        } else {
+          await window.chirpdesk.createMemory(payload);
+          showToast("Added to Shop Memory", "success");
+        }
+        closeModal("memoryItemModal");
+        await loadMemoryItems();
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("openPromptPreviewBtn")?.addEventListener("click", async () => {
+      openModal("promptPreviewModal");
+      $("promptPreviewBody").textContent = "Compiling exact Shop Memory prompt...";
+      try {
+        const res = await window.chirpdesk.getPromptPreview();
+        $("promptPreviewStats").textContent =
+          `${res.char_count} / ${res.max_chars} chars • ${res.active_items_count} active memory items included`;
+        $("promptPreviewBody").textContent = res.prompt || "(Empty)";
+      } catch (err) {
+        $("promptPreviewBody").textContent = err.message;
+      }
+    });
+
+    $("extractMemoryBtn")?.addEventListener("click", async () => {
+      const raw = $("memoryExtractorInput").value.trim();
+      if (raw.length < 10) {
+        showToast("Please paste at least 10 characters about your shop.", "warning");
+        return;
+      }
+      const btn = $("extractMemoryBtn");
+      btn.disabled = true;
+      try {
+        const res = await window.chirpdesk.extractMemoryDrafts(raw);
+        if (typeof res.demo_ai_remaining === "number") updateDemoQuotaBadge(res.demo_ai_remaining);
+        state.extractedDrafts = res.drafts || [];
+        renderExtractedDrafts();
+        if (!state.extractedDrafts.length) {
+          showToast("AI could not extract structured items from that text.", "warning");
+        } else {
+          showToast(`Extracted ${state.extractedDrafts.length} DRAFT items — review and save below.`, "info");
+        }
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("discardDraftsBtn")?.addEventListener("click", () => {
+      state.extractedDrafts = [];
+      renderExtractedDrafts();
+    });
+
+    $("saveExtractedDraftsBtn")?.addEventListener("click", async () => {
+      const selected = [];
+      document.querySelectorAll(".draft-accept-cb").forEach((cb) => {
+        if (!cb.checked) return;
+        const idx = cb.getAttribute("data-draft-idx");
+        const type = document.querySelector(`.draft-type-sel[data-draft-idx="${idx}"]`)?.value || "note";
+        const title = document.querySelector(`.draft-title-inp[data-draft-idx="${idx}"]`)?.value.trim() || "";
+        const content = document.querySelector(`.draft-content-inp[data-draft-idx="${idx}"]`)?.value.trim() || "";
+        if (title && content) selected.push({ type, title, content, is_active: true });
+      });
+      if (!selected.length) {
+        showToast("Select at least one valid draft to save.", "warning");
+        return;
+      }
+      try {
+        await window.chirpdesk.batchCreateMemory(selected);
+        state.extractedDrafts = [];
+        $("memoryExtractorInput").value = "";
+        renderExtractedDrafts();
+        showToast(`Saved ${selected.length} items to Shop Memory`, "success");
+        await loadMemoryItems();
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    // Test Your AI Sandbox
+    $("testAiForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = $("testAiQuestionInput");
+      const val = inp.value;
+      inp.value = "";
+      runTestAiQuestion(val);
+    });
+
+    document.querySelectorAll("[data-test-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        runTestAiQuestion(btn.getAttribute("data-test-q"));
+      });
+    });
+
+    $("testAiResetBtn")?.addEventListener("click", () => {
+      state.testAiHistory = [];
+      const chatEl = $("testAiChatMessages");
+      if (chatEl) {
+        chatEl.innerHTML = `<p class="text-xs text-muted text-center py-6">Conversation cleared. Ask any customer question below.</p>`;
+      }
+    });
+
+    // Send Messages / Broadcasts
+    $("broadcastAudienceSelect")?.addEventListener("change", () => {
+      const val = $("broadcastAudienceSelect").value;
+      $("broadcastTagWrap").classList.toggle("hidden", val !== "tag");
+      refreshBroadcastEligibility();
+    });
+    $("broadcastTagInput")?.addEventListener("input", () => refreshBroadcastEligibility());
+    $("checkEligibilityBtn")?.addEventListener("click", refreshBroadcastEligibility);
+    $("broadcastTemplateInput")?.addEventListener("input", refreshBroadcastEligibility);
+    $("broadcastMessageInput")?.addEventListener("input", (e) => {
+      $("broadcastPreviewText").textContent = e.target.value || "Your message preview will appear here...";
+    });
+
+    $("aiDraftBtn")?.addEventListener("click", async () => {
+      const intent = $("aiDraftIntentInput").value.trim();
+      if (!intent) {
+        showToast("Enter what you want to announce first.", "warning");
+        return;
+      }
+      const btn = $("aiDraftBtn");
+      btn.disabled = true;
+      btn.textContent = "Drafting...";
+      try {
+        const res = await window.chirpdesk.aiDraftMessage(intent);
+        if (typeof res.demo_ai_remaining === "number") updateDemoQuotaBadge(res.demo_ai_remaining);
+        $("broadcastMessageInput").value = res.draft || "";
+        $("broadcastPreviewText").textContent = res.draft || "";
+        showToast("AI draft generated — edit before sending", "success");
+      } catch (err) {
+        handleApiError(err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Generate Draft";
+      }
+    });
+
+    $("broadcastForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = $("broadcastMessageInput").value.trim();
+      if (!msg) return;
+
+      const btn = $("sendBroadcastBtn");
+      btn.disabled = true;
+      try {
+        const res = await window.chirpdesk.sendBroadcast({
+          name: $("broadcastNameInput").value.trim() || null,
+          audience: $("broadcastAudienceSelect").value,
+          tag: $("broadcastTagInput").value.trim() || null,
+          message: msg,
+          template_name: $("broadcastTemplateInput").value.trim() || null,
+          template_language: $("broadcastTemplateLangInput").value.trim() || "en"
+        });
+        const box = $("broadcastResultBanner");
+        box.classList.remove("hidden");
+        box.className = "rounded-brand-sm p-3 text-xs border bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-100";
+        const demoNote = res.is_demo ? "Demo: not actually sent • " : "";
+        box.textContent = `${demoNote}Broadcast complete — Logged Sent: ${res.sent_count}, Skipped (24h window closed): ${res.skipped_count}, Failed: ${res.failed_count}.`;
+        showToast(res.is_demo ? "Demo: not actually sent (logged locally)" : "Broadcast run finished", res.is_demo ? "info" : "success");
+        await loadBroadcastHistory();
+      } catch (err) {
+        handleApiError(err, "Broadcast failed");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Daily Rates
+    $("openAddRateModalBtn")?.addEventListener("click", () => {
+      $("rateModalTitle").textContent = "Add Daily Rate Item";
+      $("editRateId").value = "";
+      $("rateCommodityName").value = "";
+      $("rateUnit").value = "per 10g";
+      $("rateValue").value = "";
+      $("rateTrend").value = "flat";
+      $("rateChangeAmount").value = "0";
+      openModal("addRateModal");
+    });
+
+    $("addRateForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = $("editRateId").value.trim();
+      const itemName = $("rateCommodityName").value.trim();
+      const itemCode = itemName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28) || "item";
+      const payload = {
+        item_code: itemCode,
+        item_name: itemName,
+        unit: $("rateUnit").value.trim() || "unit",
+        current_rate: Number($("rateValue").value),
+        change_amount: Number($("rateChangeAmount").value || 0),
+        trend: $("rateTrend").value || "flat"
+      };
+      try {
+        if (editId) {
+          await window.chirpdesk.updateRateAlert(editId, payload);
+          showToast("Rate updated", "success");
+        } else {
+          await window.chirpdesk.createRateAlert(payload);
+          showToast("Daily rate added", "success");
+        }
+        closeModal("addRateModal");
+        await loadRateAlerts();
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("testRatesBtn")?.addEventListener("click", async () => {
+      const phone = window.prompt("Enter WhatsApp number with country code to test (must have messaged in last 24h):", state.workspace?.phone || "");
+      if (phone === null || !phone.trim()) return;
+      try {
+        const res = await window.chirpdesk.testRateAlerts(phone.trim());
+        const st = $("rateActionStatus");
+        st.classList.remove("hidden");
+        if (res.is_demo) {
+          st.className = "rounded-brand-sm p-3 text-xs border bg-primary-light border-primary-border text-primary-deep";
+          st.textContent = `Demo: not actually sent — Rate preview verified for ${phone.trim()}.`;
+        } else if (res.meta_result?.success) {
+          st.className = "rounded-brand-sm p-3 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800";
+          st.textContent = `Test rate card sent to ${phone.trim()}.`;
+        } else {
+          st.className = "rounded-brand-sm p-3 text-xs border bg-amber-50 border-amber-200 text-amber-800";
+          st.textContent = `Meta send reported: ${res.meta_result?.error || "Check phone or 24h window."}`;
+        }
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("broadcastRatesBtn")?.addEventListener("click", async () => {
+      try {
+        const res = await window.chirpdesk.broadcastRateAlerts();
+        const st = $("rateActionStatus");
+        st.classList.remove("hidden");
+        st.className = "rounded-brand-sm p-3 text-xs border bg-primary-light border-primary-border text-primary-deep";
+        const demoPrefix = res.is_demo ? "Demo: not actually sent — " : "";
+        st.textContent = `${demoPrefix}Rate update finished — Logged Sent: ${res.sent_count}, Skipped (>24h): ${res.skipped_count}, Failed: ${res.failed_count}.`;
+        showToast(res.is_demo ? "Demo: not actually sent" : "Daily Rates broadcast processed", res.is_demo ? "info" : "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    // Contacts & CSV
+    document.querySelectorAll(".contact-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.contactsFilter = btn.getAttribute("data-contact-filter");
+        document.querySelectorAll(".contact-filter-btn").forEach((b) => {
+          b.className = b === btn
+            ? "contact-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-primary text-white"
+            : "contact-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border";
+        });
+        loadDirectoryContacts();
+      });
+    });
+
+    $("contactsSearchInput")?.addEventListener("input", (e) => {
+      state.contactsSearch = e.target.value;
+      loadDirectoryContacts();
+    });
+
+    $("openAddContactBtn")?.addEventListener("click", () => openModal("addContactModal"));
+    $("addContactForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tagsRaw = $("newContactTags").value.trim();
+      const tags = tagsRaw ? tagsRaw.split(",").map((t) => t.trim()).filter(Boolean) : ["Customer"];
+      try {
+        await window.chirpdesk.createContact({
+          full_name: $("newContactName").value.trim(),
+          phone_number: $("newContactPhone").value.trim(),
+          city: $("newContactCity").value.trim() || "India",
+          tags,
+          opted_in: $("newContactOptedIn").checked
+        });
+        $("addContactForm").reset();
+        closeModal("addContactModal");
+        showToast("Contact saved", "success");
+        await loadDirectoryContacts();
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("openImportCsvBtn")?.addEventListener("click", () => {
+      state.parsedCsvRows = [];
+      $("csvFileInput").value = "";
+      $("csvPreviewBox").classList.add("hidden");
+      $("confirmCsvImportBtn").disabled = true;
+      openModal("importCsvModal");
+    });
+
+    $("csvFileInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      state.parsedCsvRows = parseCsvText(text);
+      const box = $("csvPreviewBox");
+      box.classList.remove("hidden");
+      if (!state.parsedCsvRows.length) {
+        box.innerHTML = `<p class="text-status-danger">No valid rows found. Ensure CSV has name and phone columns.</p>`;
+        $("confirmCsvImportBtn").disabled = true;
+        return;
+      }
+      box.innerHTML = `<p class="font-bold text-charcoal mb-1">Previewing ${state.parsedCsvRows.length} contacts:</p>` +
+        state.parsedCsvRows.slice(0, 8).map((r) => `<p class="font-mono text-[11px] text-muted">${escapeHtml(r.full_name)} • ${escapeHtml(r.phone_number)} • ${escapeHtml(r.city)}</p>`).join("");
+      $("confirmCsvImportBtn").disabled = false;
+    });
+
+    $("confirmCsvImportBtn")?.addEventListener("click", async () => {
+      if (!state.parsedCsvRows.length) return;
+      try {
+        const res = await window.chirpdesk.importContactsCsv(state.parsedCsvRows);
+        closeModal("importCsvModal");
+        showToast(`Imported ${res.imported_count} contacts (${res.skipped_count} skipped)`, "success");
+        await loadDirectoryContacts();
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    // Settings Forms
+    $("settingsProfileForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const isDemo = Boolean(state.workspace?.is_demo);
+        const body = {
+          category: $("setShopCategory").value,
+          owner_name: $("setOwnerName").value.trim(),
+          city: $("setShopCity").value.trim(),
+          maps_link: $("setMapsLink").value.trim(),
+          address: $("setShopAddress").value.trim(),
+          timings: { summary: $("setTimingsSummary").value.trim() },
+          policies: {
+            ...(state.workspace?.policies || {}),
+            payment_methods: $("setPaymentMethods").value.trim(),
+            delivery_area: $("setDeliveryPolicy").value.trim(),
+            return_policy: $("setReturnPolicy").value.trim()
+          }
+        };
+        if (!isDemo) {
+          body.name = $("setShopName").value.trim();
+          body.phone = $("setShopPhone").value.trim();
+        }
+        const res = await window.chirpdesk.updateWorkspace(body);
+        state.workspace = res.workspace;
+        renderWorkspaceChrome();
+        showToast("Shop profile & policies updated", "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("settingsWhatsappForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await window.chirpdesk.updateWorkspace({
+          phone_number_id: $("setPhoneNumberId").value.trim() || null,
+          waba_id: $("setWabaId").value.trim() || null
+        });
+        state.workspace = res.workspace;
+        renderWorkspaceChrome();
+        populateSettingsForms();
+        showToast("WhatsApp Phone Number ID saved", "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    $("settingsAiForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await window.chirpdesk.updateWorkspace({
+          ai_enabled: $("setAiEnabled").checked,
+          language: $("setAiLanguage").value,
+          tone: $("setAiTone").value,
+          ai_fallback_message: $("setAiFallbackMsg").value.trim()
+        });
+        state.workspace = res.workspace;
+        showToast("AI controls saved", "success");
+      } catch (err) {
+        handleApiError(err);
+      }
+    });
+
+    // Realtime Handlers
+    window.chirpdesk.on("realtime:message", (payload) => {
+      const msg = payload?.new;
+      if (!msg) return;
+      if (state.activeView === "inbox" && msg.contact_id === state.activeContactId) {
+        const exists = state.activeMessages.some((m) => m.id === msg.id);
+        if (!exists) {
+          state.activeMessages.push(msg);
+          renderChatMessages();
+        }
+      }
+      if (state.activeView === "dashboard") loadOverview();
+      if (state.activeView === "inbox") loadInboxContacts(true);
+    });
+
+    window.chirpdesk.on("realtime:contact", () => {
+      if (state.activeView === "inbox") loadInboxContacts(true);
+      if (state.activeView === "contacts") loadDirectoryContacts();
+    });
+
+    window.chirpdesk.on("realtime:rate_alert", () => {
+      if (state.activeView === "rate-alerts") loadRateAlerts();
+      if (state.activeView === "dashboard") loadOverview();
+    });
+
+    window.chirpdesk.on("realtime:memory", () => {
+      if (state.activeView === "shop-memory") loadMemoryItems();
+    });
+
+    window.addEventListener("hashchange", () => {
+      const hashView = window.location.hash.replace("#", "").trim();
+      if (hashView && VIEW_META[hashView]) navigate(hashView, false);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bootstrap Authenticated App
+  // ---------------------------------------------------------------------------
+  async function init() {
+    syncThemeLabel();
+    if (window.lucide) lucide.createIcons();
+
+    if (!window.chirpdesk) {
+      window.location.href = "login.html";
+      return;
     }
-  }
 
-  function closeTour() {
-    el.tourModal.classList.add('hidden');
-  }
-
-  /**
-   * Helper: Non-intrusive Toast Notification
-   */
-  function showToast(msg) {
-    let container = document.getElementById('toastContainer');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'toastContainer';
-      container.className = 'fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none';
-      document.body.appendChild(container);
+    const { session, user } = await window.chirpdesk.getSession();
+    if (!session || !user) {
+      window.location.href = "login.html";
+      return;
     }
 
-    const toast = document.createElement('div');
-    toast.className = 'px-4 py-2.5 rounded-brand-sm bg-charcoal text-offwhite text-xs font-semibold shadow-card flex items-center gap-2 pointer-events-auto border border-offwhite/10 transition-all duration-300 translate-y-2 opacity-0';
-    toast.innerHTML = `<i data-lucide="info" class="w-4 h-4 text-primary shrink-0"></i><span>${msg}</span>`;
+    state.session = session;
+    state.user = user;
 
-    container.appendChild(toast);
-    if (window.lucide) window.lucide.createIcons();
+    window.chirpdesk.onAuthStateChange((event, nextSession) => {
+      if (event === "SIGNED_OUT" || !nextSession) {
+        window.location.href = "login.html";
+      }
+    });
 
-    setTimeout(() => {
-      toast.classList.remove('translate-y-2', 'opacity-0');
-    }, 20);
+    bindEvents();
+    await refreshHealthStatus();
 
-    setTimeout(() => {
-      toast.classList.add('opacity-0', 'translate-y-2');
-      setTimeout(() => toast.remove(), 300);
-    }, 3800);
+    try {
+      const wsRes = await window.chirpdesk.getWorkspace();
+      state.workspace = wsRes.workspace;
+      if (wsRes.migration && wsRes.migration.migration_ready === false) {
+        state.migrationReady = false;
+        $("migrationBanner")?.classList.remove("hidden");
+      }
+      renderWorkspaceChrome();
+      if (state.workspace?.id) {
+        window.chirpdesk.setupRealtime(state.workspace.id);
+      }
+
+      // First-time onboarding auto-open if shop setup isn't completed yet
+      if (state.workspace && !state.workspace.onboarding_completed) {
+        openOnboardingWizard();
+      }
+    } catch (err) {
+      handleApiError(err, "Could not load your shop workspace");
+    } finally {
+      $("authLoadingOverlay")?.classList.add("hidden");
+    }
+
+    const hashView = window.location.hash.replace("#", "").trim();
+    navigate(VIEW_META[hashView] ? hashView : "dashboard", false);
   }
 
-  // Bootstrap when DOM is ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-
+  document.addEventListener("DOMContentLoaded", init);
 })();
-

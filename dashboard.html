@@ -1,26 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chirpdesk Dashboard — WhatsApp AI & Automation</title>
+  <title>Chirpdesk Dashboard — Shop Memory &amp; WhatsApp AI</title>
 
   <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
-  <!-- Supabase JS CDN (Official CDN for Supabase client) -->
+  <!-- Supabase JS CDN (Official CDN for Supabase Auth & Realtime) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- Shared Design System: LIGHT "Blue + Ink" with Optional Dark Navy -->
   <link rel="stylesheet" href="theme.css">
 
   <script>
-    (function() {
+    (function () {
       try {
         var saved = localStorage.getItem('chirpdesk_theme');
         if (saved === 'dark') {
@@ -30,11 +33,11 @@
           document.documentElement.classList.remove('dark');
           document.documentElement.setAttribute('data-theme', 'light');
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
 
-  <!-- Tailwind CSS CDN with Modern Minimal Theme & Dark-Mode Variant -->
+  <!-- Tailwind CSS CDN matching theme.css variables -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -109,1617 +112,1560 @@
       }
     }
   </script>
+
+  <style>
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+
+    .view-panel {
+      display: none;
+    }
+
+    .view-panel.active {
+      display: block;
+      animation: fadeIn 0.16s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
 </head>
-<body class="min-h-screen bg-canvas text-charcoal flex overflow-hidden">
 
-  <!-- Mobile Drawer Backdrop Overlay -->
-  <div id="mobileDrawerOverlay" class="fixed inset-0 bg-charcoal/40 backdrop-blur-xs z-40 hidden md:hidden transition-opacity"></div>
+<body class="bg-canvas text-charcoal antialiased h-screen flex overflow-hidden selection:bg-primary/20">
 
-  <!-- ========================================================================= -->
-  <!-- FIXED LEFT SIDEBAR (~280px) -->
-  <!-- ========================================================================= -->
-  <aside id="appSidebar" class="fixed top-0 bottom-0 left-0 w-72 bg-sidebar border-r border-card-border z-50 flex flex-col justify-between -translate-x-full md:translate-x-0 transition-transform duration-200">
-    
-    <!-- Top Area: Logo + Nav Items -->
-    <div class="flex-1 flex flex-col min-h-0">
-      
-      <!-- Logo Header -->
-      <div class="h-20 px-5 flex items-center justify-between border-b border-card-border shrink-0">
-        <a href="index.html" class="flex items-center gap-3 group">
-          <div class="w-9 h-9 rounded-brand-sm bg-slate-accent flex items-center justify-center text-offwhite shadow-soft">
-            <i data-lucide="message-square-quote" class="w-5 h-5 text-white"></i>
+  <!-- Auth Loading Overlay -->
+  <div id="authLoadingOverlay" class="fixed inset-0 z-50 bg-canvas flex flex-col items-center justify-center gap-3">
+    <div class="w-10 h-10 rounded-brand-sm bg-primary flex items-center justify-center shadow-soft">
+      <i data-lucide="message-square-text" class="w-5 h-5 text-white"></i>
+    </div>
+    <p class="text-sm font-semibold text-charcoal">Loading your Chirpdesk Shop...</p>
+    <p class="text-xs text-muted">Verifying secure session</p>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileSidebarOverlay" class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-xs hidden lg:hidden"></div>
+
+  <!-- ======================================================================= -->
+  <!-- SIDEBAR NAVIGATION (Maximum 7 Clean Items)                              -->
+  <!-- ======================================================================= -->
+  <aside id="appSidebar"
+    class="fixed lg:static inset-y-0 left-0 z-40 w-[252px] bg-sidebar border-r border-sidebar-border flex flex-col shrink-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+
+    <!-- Brand & Active Shop Header -->
+    <div class="h-16 px-4 border-b border-sidebar-border flex items-center justify-between gap-2 shrink-0">
+      <a href="index.html" class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-brand-sm bg-primary flex items-center justify-center shadow-soft shrink-0">
+          <i data-lucide="message-square-text" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-base tracking-tight text-charcoal">Chirpdesk</span>
+            <span id="sidebarCategoryTag"
+              class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary-light text-primary-deep border border-primary-border truncate max-w-[80px]">SHOP</span>
           </div>
-          <div class="flex flex-col">
-            <div class="flex items-center gap-1.5">
-              <span class="text-lg font-bold tracking-tight text-charcoal">Chirpdesk</span>
-              <span id="sidebarWorkspaceBadge" class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-primary-light text-primary border border-primary-border">
-                Jeweller
-              </span>
-            </div>
-            <span id="sidebarStoreName" class="text-[11px] font-semibold text-muted truncate max-w-[140px]">
-              Sharma Jewellers
-            </span>
-          </div>
-        </a>
+          <p id="sidebarWorkspaceName" class="text-[11px] text-muted truncate">My Shop</p>
+        </div>
+      </a>
+      <button id="closeMobileSidebarBtn" type="button"
+        class="lg:hidden p-1.5 rounded-lg text-muted hover:text-charcoal">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
 
-        <!-- Mobile close drawer button -->
-        <button id="closeDrawerBtn" class="md:hidden p-1.5 rounded-md hover:bg-canvas text-muted">
-          <i data-lucide="x" class="w-5 h-5"></i>
+    <!-- Navigation Links (Strictly 7 items) -->
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <button type="button" data-view="dashboard"
+        class="nav-item active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-brand-sm text-sm font-medium transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+        <span>Dashboard</span>
+      </button>
+
+      <button type="button" data-view="inbox"
+        class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-brand-sm text-sm font-medium text-muted hover:text-charcoal hover:bg-canvas transition">
+        <span class="flex items-center gap-2.5">
+          <i data-lucide="inbox" class="w-4 h-4 shrink-0"></i>
+          <span>Inbox</span>
+        </span>
+        <span id="inboxNeedsHumanBadge"
+          class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">0</span>
+      </button>
+
+      <button type="button" data-view="shop-memory"
+        class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-brand-sm text-sm font-medium text-muted hover:text-charcoal hover:bg-canvas transition">
+        <i data-lucide="brain" class="w-4 h-4 shrink-0"></i>
+        <span>Shop Memory</span>
+      </button>
+
+      <button type="button" data-view="send-messages"
+        class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-brand-sm text-sm font-medium text-muted hover:text-charcoal hover:bg-canvas transition">
+        <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
+        <span>Send Messages</span>
+      </button>
+
+      <button type="button" data-view="rate-alerts"
+        class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-brand-sm text-sm font-medium text-muted hover:text-charcoal hover:bg-canvas transition">
+        <span class="flex items-center gap-2.5">
+          <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i>
+          <span>Daily Rates</span>
+        </span>
+      </button>
+
+      <button type="button" data-view="contacts"
+        class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-brand-sm text-sm font-medium text-muted hover:text-charcoal hover:bg-canvas transition">
+        <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+        <span>Contacts</span>
+      </button>
+
+      <button type="button" data-view="settings"
+        class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-brand-sm text-sm font-medium text-muted hover:text-charcoal hover:bg-canvas transition">
+        <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Auth & Utility Controls -->
+    <div class="p-3 border-t border-sidebar-border space-y-2.5 shrink-0">
+      <div class="px-2.5 py-2 rounded-brand-sm bg-canvas border border-card-border flex items-center gap-2.5">
+        <div id="userAvatarBadge"
+          class="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shrink-0">
+          U
+        </div>
+        <div class="min-w-0 flex-1">
+          <p id="sidebarOwnerName" class="text-xs font-semibold text-charcoal truncate">Shop Owner</p>
+          <p id="sidebarAuthUserEmail" class="text-[10px] text-muted truncate">Signed in</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 px-1">
+        <button id="themeToggleBtn" type="button" title="Toggle Dark Mode"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-canvas border border-card-border text-xs font-medium text-muted hover:text-charcoal transition">
+          <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+          <span id="themeToggleLabel">Theme</span>
+        </button>
+
+        <button id="signOutBtn" type="button" title="Sign Out"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-card-border text-xs font-medium text-muted hover:text-status-danger hover:border-red-300 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Sign out</span>
         </button>
       </div>
-
-      <!-- Scrollable Nav with Section Labels -->
-      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-xs font-semibold">
-        
-        <!-- (No label) Dashboard -->
-        <div class="space-y-1">
-          <button class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="overview">
-            <i data-lucide="layout-dashboard" class="w-4 h-4 text-slate-accent"></i>
-            <span>Dashboard</span>
-          </button>
-        </div>
-
-        <!-- ENGAGE Section -->
-        <div class="space-y-1">
-          <p class="px-3.5 text-[10px] font-extrabold uppercase tracking-wider text-muted">Engage</p>
-          
-          <button class="nav-item w-full flex items-center justify-between px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="inbox">
-            <div class="flex items-center gap-3">
-              <i data-lucide="inbox" class="w-4 h-4 text-slate-accent"></i>
-              <span>Inbox (Live Chat)</span>
-            </div>
-            <span id="sidebarUnreadBadge" class="px-2 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold">
-              3
-            </span>
-          </button>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="broadcasts">
-            <i data-lucide="send" class="w-4 h-4 text-slate-accent"></i>
-            <span>Broadcasts</span>
-          </button>
-
-          <button class="nav-item w-full flex items-center justify-between px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="rate-alerts">
-            <div class="flex items-center gap-3">
-              <i data-lucide="trending-up" class="w-4 h-4 text-slate-accent"></i>
-              <span>Rate Alerts</span>
-            </div>
-            <span class="px-1.5 py-0.5 rounded bg-primary-light text-primary text-[9px] font-extrabold border border-primary-border">
-              Gold / MCX
-            </span>
-          </button>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="ai-assistant">
-            <i data-lucide="bot" class="w-4 h-4 text-slate-accent"></i>
-            <span>AI Assistant</span>
-          </button>
-        </div>
-
-        <!-- AUDIENCE Section (Expandable Contacts) -->
-        <div class="space-y-1">
-          <p class="px-3.5 text-[10px] font-extrabold uppercase tracking-wider text-muted">Audience</p>
-
-          <div>
-            <button id="contactsExpandBtn" class="w-full flex items-center justify-between px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition">
-              <div class="flex items-center gap-3">
-                <i data-lucide="users" class="w-4 h-4 text-slate-accent"></i>
-                <span>Contacts</span>
-              </div>
-              <i id="contactsChevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted transition-transform"></i>
-            </button>
-            <div id="contactsSubmenu" class="hidden pl-8 pr-2 pt-1 space-y-1 text-[11px]">
-              <button class="nav-item w-full text-left py-1.5 px-2 rounded hover:bg-canvas text-charcoal/80" data-view="contacts" data-sub="all">All Contacts</button>
-              <button class="nav-item w-full text-left py-1.5 px-2 rounded hover:bg-canvas text-charcoal/80" data-view="contacts" data-sub="lists">Saved Lists</button>
-              <button class="nav-item w-full text-left py-1.5 px-2 rounded hover:bg-canvas text-charcoal/80" data-view="contacts" data-sub="import">Import CSV</button>
-            </div>
-          </div>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="subscribers">
-            <i data-lucide="user-check" class="w-4 h-4 text-slate-accent"></i>
-            <span>Subscribers</span>
-          </button>
-        </div>
-
-        <!-- AUTOMATE Section -->
-        <div class="space-y-1">
-          <p class="px-3.5 text-[10px] font-extrabold uppercase tracking-wider text-muted">Automate</p>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="workflows">
-            <i data-lucide="git-branch" class="w-4 h-4 text-primary"></i>
-            <span>Workflows</span>
-          </button>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="receipts">
-            <i data-lucide="receipt" class="w-4 h-4 text-slate-accent"></i>
-            <span>Order &amp; Receipts</span>
-          </button>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="templates">
-            <i data-lucide="layout-template" class="w-4 h-4 text-slate-accent"></i>
-            <span>Templates</span>
-          </button>
-        </div>
-
-        <!-- ACCOUNT Section -->
-        <div class="space-y-1">
-          <p class="px-3.5 text-[10px] font-extrabold uppercase tracking-wider text-muted">Account</p>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="team">
-            <i data-lucide="user-cog" class="w-4 h-4 text-slate-accent"></i>
-            <span>Team</span>
-          </button>
-
-          <button class="nav-item w-full flex items-center gap-3 px-3.5 py-2 rounded-brand-sm text-charcoal/80 hover:text-charcoal hover:bg-canvas transition" data-view="settings">
-            <i data-lucide="settings" class="w-4 h-4 text-slate-accent"></i>
-            <span>Settings</span>
-          </button>
-        </div>
-
-      </nav>
-
+      <p class="text-[10px] text-muted px-1">v1.2.4-bharat • Self-Serve Edition</p>
     </div>
-
-    <!-- Pinned Bottom Area -->
-    <div class="p-4 border-t border-card-border bg-sidebar shrink-0 space-y-3">
-      
-      <!-- Pinned Plan Status Card -->
-      <div class="p-3.5 rounded-brand-sm bg-canvas border border-card-border shadow-soft space-y-2">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1.5">
-            <span id="sidebarPlanName" class="text-xs font-bold text-charcoal">Pro Plan</span>
-            <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-status-success/20 text-status-success">ACTIVE</span>
-          </div>
-          <button id="upgradePlanBtn" class="text-[11px] font-bold text-primary hover:underline">
-            Upgrade
-          </button>
-        </div>
-
-        <!-- Credits progress bar -->
-        <div class="space-y-1">
-          <div class="flex justify-between text-[10px] font-semibold text-muted">
-            <span>Message Credits</span>
-            <span id="sidebarCreditsText" class="text-charcoal font-bold">3,420 / 5,000</span>
-          </div>
-          <div class="w-full h-1.5 rounded-full bg-card-border overflow-hidden">
-            <div id="sidebarCreditsBar" class="bg-primary h-full rounded-full transition-all duration-300" style="width: 68%;"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Icon Buttons Row: API / Developer, Dark Mode, Logout, Version -->
-      <div class="flex items-center justify-between text-muted pt-1">
-        <div class="flex items-center gap-1">
-          <button id="devModalTrigger" aria-label="Developer API" title="Developer API" class="p-2 rounded-md hover:bg-card hover:text-charcoal transition">
-            <i data-lucide="code" class="w-4 h-4"></i>
-          </button>
-          <button id="themeToggleBtn" aria-label="Toggle Dark Mode" title="Toggle Theme" class="p-2 rounded-md hover:bg-card hover:text-charcoal transition">
-            <i id="themeToggleIcon" data-lucide="moon" class="w-4 h-4"></i>
-          </button>
-          <a href="login.html" aria-label="Sign Out" title="Sign Out" class="p-2 rounded-md hover:bg-card hover:text-charcoal transition">
-            <i data-lucide="log-out" class="w-4 h-4"></i>
-          </a>
-        </div>
-        <span class="text-[10px] font-mono text-muted/70 tracking-tight">v1.2.4-bharat</span>
-      </div>
-
-    </div>
-
   </aside>
 
-  <!-- ========================================================================= -->
-  <!-- MAIN LAYOUT WRAPPER (STICKY TOP BAR + SCROLLING MAIN AREA) -->
-  <!-- ========================================================================= -->
-  <div class="flex-1 md:ml-72 flex flex-col h-screen overflow-hidden bg-canvas">
-    
-    <!-- STICKY TOP BAR -->
-    <header class="h-20 bg-card/90 backdrop-blur-md border-b border-card-border px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-30">
-      
-      <!-- Left side: Hamburger + Page Title -->
-      <div class="flex items-center gap-3">
-        <button id="openDrawerBtn" class="md:hidden p-2 rounded-brand-sm text-charcoal hover:bg-canvas">
+  <!-- ======================================================================= -->
+  <!-- MAIN SHELL (Topbar + Scrollable Views)                                  -->
+  <!-- ======================================================================= -->
+  <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+
+    <!-- Slim Persistent Demo Mode Banner (Visible across every view in Demo Mode) -->
+    <div id="demoModeBanner"
+      class="hidden bg-primary text-white px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded bg-white/20 font-bold uppercase text-[10px] shrink-0">Demo Mode</span>
+        <span class="font-medium">You are in a demo. Messages are not sent to real customers. Sign up to connect your
+          own shop.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="demoAiQuotaBadge" class="px-2 py-0.5 rounded bg-white/15 font-mono text-[11px]">20/20 AI tests
+          left/hr</span>
+        <button id="demoResetBtn" type="button"
+          class="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 font-semibold text-[11px] transition">
+          Reset demo data
+        </button>
+        <button id="demoSignUpBtn" type="button"
+          class="px-3 py-1 rounded bg-white text-primary font-bold text-[11px] hover:bg-slate-100 transition">
+          Sign up →
+        </button>
+      </div>
+    </div>
+
+    <!-- Topbar -->
+    <header
+      class="h-16 bg-topbar border-b border-topbar-border px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="mobileMenuBtn" type="button"
+          class="lg:hidden p-2 rounded-brand-sm border border-card-border text-charcoal hover:bg-canvas transition">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
-        <div>
-          <h1 id="pageTitle" class="text-xl font-bold tracking-tight text-charcoal">
-            Overview
-          </h1>
-          <p id="pageSubtitle" class="text-[11px] text-muted hidden sm:block">
-            Realtime shop metrics &amp; WhatsApp performance
+        <div class="min-w-0">
+          <h1 id="pageTitle" class="text-base sm:text-lg font-bold text-charcoal truncate">Shop Dashboard</h1>
+          <p id="pageSubtitle" class="text-xs text-muted truncate">Live AI WhatsApp memory, replies &amp; customer chats
           </p>
         </div>
       </div>
 
-      <!-- Right side tools -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        
-        <!-- "Take a tour" Pill Button -->
-        <button id="takeTourBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-light text-primary border border-primary-border text-xs font-bold hover:bg-primary hover:text-white transition shadow-xs">
-          <i data-lucide="compass" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Take a tour</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="webhookHealthPill"
+          class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-canvas border border-card-border text-muted">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          Checking API...
+        </span>
+
+        <button id="whatsappStatusPill" type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>WhatsApp: Checking</span>
         </button>
 
-        <!-- Search Box -->
-        <div class="relative hidden lg:block">
-          <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input 
-            id="globalSearchInput"
-            type="text" 
-            placeholder="Search contacts, alerts... (Ctrl+K)" 
-            class="pl-9 pr-4 py-1.5 text-xs bg-canvas rounded-full border border-card-border text-charcoal placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary/40 w-56 xl:w-64"
-          >
-        </div>
-
-        <!-- Support Icon -->
-        <button id="supportBtn" aria-label="Support Hotline" title="Support Hotline" class="p-2 rounded-full hover:bg-canvas text-charcoal transition relative">
-          <i data-lucide="life-buoy" class="w-4 h-4"></i>
+        <button id="reopenOnboardingBtn" type="button"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-brand-sm bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-soft transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Setup Wizard</span>
         </button>
-
-        <!-- Notification Bell -->
-        <div class="relative">
-          <button id="notificationBellBtn" aria-label="Notifications" title="Notifications" class="p-2 rounded-full hover:bg-canvas text-charcoal transition relative">
-            <i data-lucide="bell" class="w-4 h-4"></i>
-            <span class="w-2 h-2 rounded-full bg-primary absolute top-1.5 right-1.5 ring-2 ring-card"></span>
-          </button>
-          
-          <!-- Notification Dropdown Popover -->
-          <div id="notificationPopover" class="hidden absolute right-0 mt-2 w-80 bg-card rounded-brand border border-card-border shadow-float p-3 z-50 text-xs space-y-2">
-            <div class="flex items-center justify-between pb-2 border-b border-card-border">
-              <span class="font-bold text-charcoal">Notifications</span>
-              <span class="text-[10px] text-muted font-semibold">2 New</span>
-            </div>
-            <div class="space-y-2">
-              <div class="p-2 rounded-md bg-canvas border border-card-border space-y-0.5">
-                <p class="font-bold text-charcoal">Daily Bullion Alert Dispatched</p>
-                <p class="text-[11px] text-muted">1,420 recipients received Gold &amp; Silver rates at 10:30 AM.</p>
-                <span class="text-[9px] text-slate-accent block pt-0.5">45m ago</span>
-              </div>
-              <div class="p-2 rounded-md bg-canvas border border-card-border space-y-0.5">
-                <p class="font-bold text-charcoal">Handoff Required: Sunita Agarwal</p>
-                <p class="text-[11px] text-muted">Customer negotiating making charges on antique set.</p>
-                <span class="text-[9px] text-amber-600 block pt-0.5">1h ago</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Workspace Switcher Dropdown -->
-        <div class="relative">
-          <button id="workspaceSwitcherBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-card border border-card-border text-xs font-semibold text-charcoal hover:bg-canvas transition shadow-xs">
-            <span class="w-2 h-2 rounded-full bg-status-success"></span>
-            <span id="topbarWorkspaceName" class="truncate max-w-[120px] sm:max-w-[150px]">Sharma Jewellers</span>
-            <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-muted"></i>
-          </button>
-
-          <!-- Workspace Dropdown Menu -->
-          <div id="workspaceDropdown" class="hidden absolute right-0 mt-2 w-72 bg-card rounded-brand border border-card-border shadow-float p-2 z-50 text-xs space-y-1">
-            <p class="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-muted">Demo Workspaces</p>
-            
-            <button class="workspace-select-item w-full flex items-center justify-between p-2 rounded-brand-sm hover:bg-canvas transition text-left" data-ws="ws-sharma-jewellers">
-              <div>
-                <p class="font-bold text-charcoal">Sharma Jewellers</p>
-                <p class="text-[10px] text-muted">Jaipur • Bullion, Gold &amp; Bridal</p>
-              </div>
-              <i id="wsCheck-sharma" data-lucide="check" class="w-4 h-4 text-slate-accent"></i>
-            </button>
-
-            <button class="workspace-select-item w-full flex items-center justify-between p-2 rounded-brand-sm hover:bg-canvas transition text-left" data-ws="ws-gupta-general">
-              <div>
-                <p class="font-bold text-charcoal">Gupta General Store</p>
-                <p class="text-[10px] text-muted">Indore • Kirana, FMCG &amp; Groceries</p>
-              </div>
-              <i id="wsCheck-gupta" data-lucide="check" class="w-4 h-4 text-slate-accent hidden"></i>
-            </button>
-
-            <div class="pt-2 border-t border-card-border">
-              <button id="addNewWorkspaceBtn" class="w-full flex items-center gap-2 p-2 rounded-brand-sm hover:bg-canvas text-slate-accent font-bold transition">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                <span>Add new store workspace</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Avatar Menu -->
-        <div class="relative">
-          <button id="userAvatarBtn" class="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-soft ring-2 ring-card-border">
-            <span id="userAvatarInitials">RS</span>
-          </button>
-        </div>
-
       </div>
-
     </header>
 
-    <!-- SCROLLING MAIN CONTENT AREA -->
-    <main id="mainScrollArea" class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-8">
-      
-      <!-- ===================================================================== -->
-      <!-- VIEW 1: OVERVIEW PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewOverview" class="app-view space-y-8">
-        
-        <!-- 1. Welcome Header -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-6 rounded-brand border border-card-border shadow-soft">
-          <div>
-            <p class="text-xs font-semibold text-muted">Welcome back,</p>
-            <h2 id="overviewUserName" class="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">
-              Rajesh Sharma
-            </h2>
-            <div class="flex items-center gap-2 mt-1.5 text-xs text-muted">
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#ECFDF5] text-[#10B981] border border-[#A7F3D0]">
-                <span class="w-1.5 h-1.5 rounded-full bg-status-success animate-pulse"></span> Active
-              </span>
-              <span id="overviewHealthStatus">All 3 services running normally • Last sync 2m ago</span>
-            </div>
-          </div>
+    <!-- Scrollable Main Area -->
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
 
-          <div class="flex flex-wrap items-center gap-2.5">
-            <span id="overviewCreditsPill" class="px-3.5 py-2 rounded-full bg-canvas border border-card-border text-xs font-bold text-charcoal">
-              3,420 Credits Left
-            </span>
-            <button id="overviewCreateWorkflowBtn" class="px-4 py-2 rounded-brand-sm bg-card border border-card-border text-xs font-bold text-charcoal hover:bg-canvas transition shadow-xs">
-              Create Workflow
-            </button>
-            <button id="overviewNewBroadcastBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-brand-sm bg-primary text-white text-xs font-bold hover:bg-primary-hover transition shadow-soft">
-              <i data-lucide="send" class="w-3.5 h-3.5"></i>
-              <span>New Broadcast</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 2. KPI Row of 5 Equal Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          
-          <!-- Card 1: Queued -->
-          <div class="bg-card rounded-brand border border-card-border p-4 shadow-soft flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-brand-sm bg-[#EFF6FF] text-[#3B82F6] flex items-center justify-center">
-                <i data-lucide="clock" class="w-4 h-4"></i>
-              </div>
-              <!-- Tiny SVG Sparkline -->
-              <svg class="w-14 h-6 text-[#3B82F6]" viewBox="0 0 50 20" fill="none">
-                <path d="M0 15 Q 12 5, 25 10 T 50 4" stroke="currentColor" stroke-width="2" fill="none"/>
-              </svg>
-            </div>
-            <div class="mt-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Messages Queued (30D)</span>
-              <p id="kpiQueued" class="text-2xl font-black text-charcoal mt-0.5">142</p>
-              <span class="text-[10px] text-muted italic">Example data</span>
-            </div>
-          </div>
-
-          <!-- Card 2: Sent -->
-          <div class="bg-card rounded-brand border border-card-border p-4 shadow-soft flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-brand-sm bg-[#EFF6FF] text-[#3B82F6] flex items-center justify-center">
-                <i data-lucide="send" class="w-4 h-4"></i>
-              </div>
-              <svg class="w-14 h-6 text-[#3B82F6]" viewBox="0 0 50 20" fill="none">
-                <path d="M0 18 L 10 12 L 20 15 L 30 7 L 40 9 L 50 2" stroke="currentColor" stroke-width="2" fill="none"/>
-              </svg>
-            </div>
-            <div class="mt-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Sent (30D)</span>
-              <p id="kpiSent" class="text-2xl font-black text-charcoal mt-0.5">18,450</p>
-              <span class="text-[10px] text-muted italic">Example data</span>
-            </div>
-          </div>
-
-          <!-- Card 3: Delivered -->
-          <div class="bg-card rounded-brand border border-card-border p-4 shadow-soft flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-brand-sm bg-[#ECFDF5] text-[#10B981] flex items-center justify-center">
-                <i data-lucide="check-check" class="w-4 h-4"></i>
-              </div>
-              <svg class="w-14 h-6 text-[#10B981]" viewBox="0 0 50 20" fill="none">
-                <path d="M0 16 L 15 10 L 30 12 L 50 3" stroke="currentColor" stroke-width="2" fill="none"/>
-              </svg>
-            </div>
-            <div class="mt-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Delivered (30D)</span>
-              <p id="kpiDelivered" class="text-2xl font-black text-charcoal mt-0.5">17,980</p>
-              <span class="text-[10px] text-status-success font-bold">97.4% delivery</span>
-            </div>
-          </div>
-
-          <!-- Card 4: Read -->
-          <div class="bg-card rounded-brand border border-card-border p-4 shadow-soft flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-brand-sm bg-[#F0F9FF] text-[#0284C7] flex items-center justify-center">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </div>
-              <svg class="w-14 h-6 text-[#0284C7]" viewBox="0 0 50 20" fill="none">
-                <path d="M0 17 L 12 11 L 25 14 L 38 8 L 50 4" stroke="currentColor" stroke-width="2" fill="none"/>
-              </svg>
-            </div>
-            <div class="mt-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Read (30D)</span>
-              <p id="kpiRead" class="text-2xl font-black text-charcoal mt-0.5">15,210</p>
-              <span class="text-[10px] text-info font-bold">84.6% open rate</span>
-            </div>
-          </div>
-
-          <!-- Card 5: Failed -->
-          <div class="bg-card rounded-brand border border-card-border p-4 shadow-soft flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-brand-sm bg-[#FEF2F2] text-[#EF4444] flex items-center justify-center">
-                <i data-lucide="alert-circle" class="w-4 h-4"></i>
-              </div>
-              <svg class="w-14 h-6 text-[#EF4444]" viewBox="0 0 50 20" fill="none">
-                <path d="M0 8 L 15 12 L 30 7 L 45 15 L 50 18" stroke="currentColor" stroke-width="2" fill="none"/>
-              </svg>
-            </div>
-            <div class="mt-3">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Failed (30D)</span>
-              <p id="kpiFailed" class="text-2xl font-black text-status-danger mt-0.5">74</p>
-              <span class="text-[10px] text-muted italic">0.4% bounce rate</span>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- 3. Two-Column Row (Chart 2/3 + Stacked Right Cards 1/3) -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
-          <!-- Wide Card (~2/3): Message Performance Multi-line Chart -->
-          <div class="lg:col-span-8 bg-card rounded-brand border border-card-border p-6 shadow-card space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 class="text-base font-extrabold text-charcoal">Message Performance</h3>
-                <p class="text-xs text-muted">Last 30 days dispatch telemetry (Example data)</p>
-              </div>
-              
-              <!-- Legend: Blue (Sent), Emerald (Delivered), Sky (Read), Red (Failed) -->
-              <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-primary"></span> Sent
-                </span>
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-status-success"></span> Delivered
-                </span>
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-info"></span> Read
-                </span>
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-status-danger"></span> Failed
-                </span>
-              </div>
-            </div>
-
-            <!-- SVG Multi-Line Chart with Dashed Grid & Tooltips -->
-            <div class="relative w-full h-64 bg-canvas/40 rounded-brand-sm border border-card-border/60 p-4 flex flex-col justify-between">
-              
-              <!-- Dashed Background Grid Lines -->
-              <div class="absolute inset-x-4 inset-y-6 flex flex-col justify-between pointer-events-none opacity-40">
-                <div class="border-b border-dashed border-card-border w-full"></div>
-                <div class="border-b border-dashed border-card-border w-full"></div>
-                <div class="border-b border-dashed border-card-border w-full"></div>
-                <div class="border-b border-dashed border-card-border w-full"></div>
-              </div>
-
-              <!-- Interactive Multi-Line SVG -->
-              <svg id="overviewChartSvg" class="w-full h-44 overflow-visible" viewBox="0 0 600 160" preserveAspectRatio="none">
-                <!-- Sent (Primary Blue) -->
-                <path d="M 0 130 Q 100 90, 200 70 T 400 30 T 600 10" fill="none" stroke="#3B82F6" stroke-width="3" stroke-linecap="round"/>
-                <!-- Delivered (Emerald) -->
-                <path d="M 0 132 Q 100 93, 200 75 T 400 34 T 600 14" fill="none" stroke="#10B981" stroke-width="2.5" stroke-linecap="round"/>
-                <!-- Read (Sky Blue) -->
-                <path d="M 0 142 Q 100 110, 200 90 T 400 48 T 600 30" fill="none" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
-                <!-- Failed (Red) -->
-                <path d="M 0 156 Q 100 155, 200 157 T 400 154 T 600 152" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/>
-
-                <!-- Interactive Data points (Hoverable) -->
-                <circle cx="200" cy="70" r="4" fill="#3B82F6" class="cursor-pointer hover:r-6 transition-all" data-info="10 Nov: 890 Sent"/>
-                <circle cx="400" cy="30" r="4" fill="#3B82F6" class="cursor-pointer hover:r-6 transition-all" data-info="20 Nov: 1,820 Sent"/>
-                <circle cx="600" cy="10" r="4" fill="#3B82F6" class="cursor-pointer hover:r-6 transition-all" data-info="28 Nov: 2,150 Sent"/>
-              </svg>
-
-              <!-- X-Axis Labels -->
-              <div class="flex justify-between text-[11px] font-mono text-muted pt-2 border-t border-card-border">
-                <span>01 Nov</span>
-                <span>05 Nov</span>
-                <span>10 Nov</span>
-                <span>15 Nov</span>
-                <span>20 Nov</span>
-                <span>25 Nov</span>
-                <span>28 Nov</span>
-              </div>
-            </div>
-
-            <!-- Chart footer note -->
-            <div class="flex items-center justify-between text-[11px] text-muted">
-              <span>Peak delivery window: 10:00 AM - 12:30 PM IST</span>
-              <span class="font-semibold text-primary">Meta Cloud API Tier 2</span>
-            </div>
-          </div>
-
-          <!-- Right Column (~1/3): Two Stacked Cards -->
-          <div class="lg:col-span-4 space-y-6">
-            
-            <!-- Stacked Card 1: Conversion Rates (4 Circular Progress Rings in 2x2 grid) -->
-            <div class="bg-card rounded-brand border border-card-border p-5 shadow-card space-y-4">
-              <div>
-                <h3 class="text-sm font-extrabold text-charcoal">Conversion Rates</h3>
-                <p class="text-[11px] text-muted">30-day interaction ratios</p>
-              </div>
-
-              <!-- 2x2 Grid of SVG Rings -->
-              <div class="grid grid-cols-2 gap-4">
-                
-                <!-- Ring 1: Delivered (97.4%) -->
-                <div class="p-3 bg-card rounded-brand-sm border border-card-border text-center flex flex-col items-center shadow-xs">
-                  <div class="relative w-14 h-14 flex items-center justify-center">
-                    <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                      <path class="text-card-border" stroke-width="3" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                      <path class="text-status-success" stroke-width="3" stroke-dasharray="97, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                    </svg>
-                    <span id="rateRingDelivered" class="absolute text-xs font-black text-charcoal">97%</span>
-                  </div>
-                  <span class="text-[10px] font-bold text-muted uppercase tracking-wider mt-1.5">Delivered</span>
-                </div>
-
-                <!-- Ring 2: Read (84.6%) -->
-                <div class="p-3 bg-card rounded-brand-sm border border-card-border text-center flex flex-col items-center shadow-xs">
-                  <div class="relative w-14 h-14 flex items-center justify-center">
-                    <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                      <path class="text-card-border" stroke-width="3" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                      <path class="text-info" stroke-width="3" stroke-dasharray="85, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                    </svg>
-                    <span id="rateRingRead" class="absolute text-xs font-black text-charcoal">85%</span>
-                  </div>
-                  <span class="text-[10px] font-bold text-muted uppercase tracking-wider mt-1.5">Read</span>
-                </div>
-
-                <!-- Ring 3: Replied (32.1%) -->
-                <div class="p-3 bg-card rounded-brand-sm border border-card-border text-center flex flex-col items-center shadow-xs">
-                  <div class="relative w-14 h-14 flex items-center justify-center">
-                    <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                      <path class="text-card-border" stroke-width="3" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                      <path class="text-primary" stroke-width="3" stroke-dasharray="32, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                    </svg>
-                    <span id="rateRingReplied" class="absolute text-xs font-black text-charcoal">32%</span>
-                  </div>
-                  <span class="text-[10px] font-bold text-muted uppercase tracking-wider mt-1.5">Replied</span>
-                </div>
-
-                <!-- Ring 4: Failed (0.4%) -->
-                <div class="p-3 bg-card rounded-brand-sm border border-card-border text-center flex flex-col items-center shadow-xs">
-                  <div class="relative w-14 h-14 flex items-center justify-center">
-                    <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                      <path class="text-card-border" stroke-width="3" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                      <path class="text-status-danger" stroke-width="3" stroke-dasharray="1, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                    </svg>
-                    <span id="rateRingFailed" class="absolute text-xs font-black text-status-danger">0.4%</span>
-                  </div>
-                  <span class="text-[10px] font-bold text-muted uppercase tracking-wider mt-1.5">Failed</span>
-                </div>
-
-              </div>
-            </div>
-
-            <!-- Stacked Card 2: WhatsApp Connection Details -->
-            <div class="bg-card rounded-brand border border-card-border p-5 shadow-card space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-extrabold text-charcoal">WhatsApp Connection</h3>
-                <span id="connStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-status-success/20 text-status-success">
-                  <span class="w-1.5 h-1.5 rounded-full bg-status-success"></span> Connected
-                </span>
-              </div>
-
-              <div class="space-y-2 text-xs divide-y divide-card-border">
-                <div class="pt-1 flex items-center justify-between">
-                  <span class="text-muted">Quality Rating</span>
-                  <span id="connQuality" class="font-bold text-status-success">High Quality - Green Tier</span>
-                </div>
-                <div class="pt-2 flex items-center justify-between">
-                  <span class="text-muted">Phone Status</span>
-                  <span id="connPhone" class="font-bold text-charcoal">+91 98201 54321 • Verified</span>
-                </div>
-                <div class="pt-2 flex items-center justify-between">
-                  <span class="text-muted">Messaging Limit</span>
-                  <span id="connLimit" class="font-bold text-slate-accent">Tier 2: 10,000 msgs/day</span>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-
-        <!-- 4. Lower Section (In exact requested order): -->
-        
-        <!-- Queue Health Card -->
-        <div class="bg-card rounded-brand border border-card-border p-6 shadow-soft space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="text-base font-extrabold text-charcoal">Queue Health</h3>
-              <p class="text-xs text-muted">Message broker throughput &amp; delivery statuses (Example data)</p>
-            </div>
-            <span class="text-xs font-semibold text-muted">Workers: 4 Active • Region: ap-south-1</span>
-          </div>
-
-          <!-- 4 Mini Stat Boxes -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="p-3 bg-canvas/60 rounded-brand-sm border border-card-border">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Total Jobs</span>
-              <p id="queueTotalJobs" class="text-xl font-extrabold text-charcoal mt-0.5">1,248</p>
-            </div>
-            <div class="p-3 bg-canvas/60 rounded-brand-sm border border-card-border">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Pending</span>
-              <p id="queuePending" class="text-xl font-extrabold text-amber-600 mt-0.5">14</p>
-            </div>
-            <div class="p-3 bg-canvas/60 rounded-brand-sm border border-card-border">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Processed</span>
-              <p id="queueProcessed" class="text-xl font-extrabold text-slate-accent mt-0.5">1,234</p>
-            </div>
-            <div class="p-3 bg-canvas/60 rounded-brand-sm border border-card-border">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">Avg Process Time</span>
-              <p id="queueAvgTime" class="text-xl font-extrabold text-status-success mt-0.5">420ms</p>
-            </div>
-          </div>
-
-          <!-- Row of Status Tiles with Icon and Rate Pill -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-2">
-            
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="sparkles" class="w-4 h-4 mx-auto text-slate-accent"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Initiated</p>
-              <p id="tileCount-initiated" class="text-sm font-extrabold text-charcoal">1,248</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-card border border-card-border text-muted">100%</span>
-            </div>
-
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="send" class="w-4 h-4 mx-auto text-slate-accent"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Sent</p>
-              <p id="tileCount-sent" class="text-sm font-extrabold text-charcoal">1,234</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-subtle text-slate-accent">98.9%</span>
-            </div>
-
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="clock" class="w-4 h-4 mx-auto text-amber-500"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Pending</p>
-              <p id="tileCount-pending" class="text-sm font-extrabold text-amber-700">14</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">1.1%</span>
-            </div>
-
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="check-check" class="w-4 h-4 mx-auto text-status-success"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Delivered</p>
-              <p id="tileCount-delivered" class="text-sm font-extrabold text-charcoal">1,210</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-status-success/20 text-status-success">97.0%</span>
-            </div>
-
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="eye" class="w-4 h-4 mx-auto text-info"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Read</p>
-              <p id="tileCount-read" class="text-sm font-extrabold text-charcoal">1,032</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#F0F9FF] text-[#075985] border border-[#BAE6FD]">82.7%</span>
-            </div>
-
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="message-square" class="w-4 h-4 mx-auto text-slate-accent"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Replied</p>
-              <p id="tileCount-replied" class="text-sm font-extrabold text-charcoal">395</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-subtle text-slate-accent">31.7%</span>
-            </div>
-
-            <div class="p-2.5 bg-canvas rounded-brand-sm border border-card-border text-center space-y-1">
-              <i data-lucide="alert-circle" class="w-4 h-4 mx-auto text-status-danger"></i>
-              <p class="text-[10px] font-bold text-muted uppercase">Failed</p>
-              <p id="tileCount-failed" class="text-sm font-extrabold text-status-danger">10</p>
-              <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-status-danger/20 text-status-danger">0.8%</span>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- Today's Rate Alerts Card -->
-        <div class="bg-card rounded-brand border border-card-border p-6 shadow-soft space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="text-base font-extrabold text-charcoal">Today's Rate Alerts</h3>
-                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-primary-light text-primary border border-primary-border">
-                  Daily Bullion Broadcast
-                </span>
-              </div>
-              <p id="overviewRateScheduled" class="text-xs text-muted mt-0.5">
-                Next scheduled send: Today at 10:30 AM IST (in 45 mins)
-              </p>
-            </div>
-            
-            <div class="flex items-center gap-2">
-              <button id="overviewSendTestAlertBtn" class="px-3.5 py-1.5 rounded-brand-sm bg-canvas border border-card-border text-xs font-bold text-charcoal hover:bg-sidebar transition">
-                Send Test to My Phone
-              </button>
-              <button class="nav-item px-3.5 py-1.5 rounded-brand-sm bg-primary text-white text-xs font-bold hover:bg-primary-hover transition shadow-xs" data-view="rate-alerts">
-                Manage Rates
-              </button>
-            </div>
-          </div>
-
-          <!-- Dynamic Active Alerts List -->
-          <div id="overviewRatesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <!-- Rendered dynamically by app.js -->
-          </div>
-        </div>
-
-        <!-- AI Assistant Card -->
-        <div class="bg-card rounded-brand border border-card-border p-6 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <h3 class="text-base font-extrabold text-charcoal">AI Assistant Resolution</h3>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-subtle text-slate-accent">
-                Hinglish &amp; Hindi 24/7
-              </span>
-            </div>
-            <p class="text-xs text-muted">
-              <strong id="overviewAiRate" class="text-charcoal font-bold">78.4%</strong> of customer chats resolved without staff intervention.
+      <!-- Migration Pending Warning Banner -->
+      <div id="migrationBanner"
+        class="hidden rounded-brand border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <i data-lucide="database" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+          <div class="text-xs text-amber-900 dark:text-amber-100 space-y-1">
+            <p class="font-bold">Action Needed: Run SQL Migration 002 in Supabase</p>
+            <p>
+              Table <code class="font-mono font-semibold">shop_memory_items</code> or new columns are missing in
+              Supabase.
+              Open your Supabase Dashboard → SQL Editor and run
+              <code class="font-mono font-semibold">migrations/002_shop_memory_and_auth.sql</code>, then refresh.
             </p>
           </div>
-
-          <div class="flex items-center gap-3">
-            <div class="p-2.5 rounded-brand-sm bg-[#FFFBEB] border border-[#FDE68A] flex items-center gap-2">
-              <i data-lucide="user-exclamation" class="w-4 h-4 text-amber-600"></i>
-              <span id="overviewNeedsHumanBadge" class="text-xs font-bold text-[#92400E]">
-                3 chats waiting for your staff
-              </span>
-            </div>
-            <button class="nav-item px-4 py-2 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition shadow-soft" data-view="inbox" data-sub="needs_human">
-              View Pending Handoffs
-            </button>
-          </div>
         </div>
-
-        <!-- Recent Activity Feed -->
-        <div class="bg-card rounded-brand border border-card-border p-6 shadow-soft space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-extrabold text-charcoal">Recent Activity</h3>
-            <span class="text-xs text-muted">Realtime event stream (Example data)</span>
-          </div>
-
-          <!-- Activity Items List -->
-          <div id="overviewActivityList" class="space-y-3">
-            <!-- Rendered dynamically by app.js -->
-          </div>
-        </div>
-
       </div>
 
-      <!-- ===================================================================== -->
-      <!-- VIEW 2: INBOX (LIVE CHAT) -->
-      <!-- ===================================================================== -->
-      <div id="viewInbox" class="app-view hidden h-[calc(100vh-140px)] flex flex-col">
-        <!-- 3-Column Chat Layout -->
-        <div class="flex-1 grid grid-cols-1 md:grid-cols-12 bg-card rounded-brand border border-card-border overflow-hidden shadow-card">
-          
-          <!-- Column 1: Conversations List (md:col-span-4) -->
-          <div class="md:col-span-4 border-r border-card-border flex flex-col bg-sidebar/50">
-            <!-- Tabs -->
-            <div class="p-3 border-b border-card-border flex items-center gap-1 overflow-x-auto text-xs font-bold">
-              <button class="inbox-filter-tab active px-3 py-1 rounded-full bg-slate-accent text-offwhite" data-filter="all">All</button>
-              <button class="inbox-filter-tab px-3 py-1 rounded-full text-muted hover:text-charcoal hover:bg-canvas" data-filter="needs_human">Needs human</button>
-              <button class="inbox-filter-tab px-3 py-1 rounded-full text-muted hover:text-charcoal hover:bg-canvas" data-filter="unassigned">Unassigned</button>
-              <button class="inbox-filter-tab px-3 py-1 rounded-full text-muted hover:text-charcoal hover:bg-canvas" data-filter="mine">Mine</button>
-            </div>
-
-            <!-- Search Contact -->
-            <div class="p-3 border-b border-card-border">
-              <input 
-                id="inboxContactSearch"
-                type="text" 
-                placeholder="Search chats by name, phone..." 
-                class="w-full px-3 py-1.5 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal focus:outline-none focus:ring-1 focus:ring-slate-accent"
-              >
-            </div>
-
-            <!-- Contact List Items -->
-            <div id="inboxContactList" class="flex-1 overflow-y-auto divide-y divide-card-border">
-              <!-- Rendered dynamically by app.js -->
-            </div>
+      <!-- Onboarding Incomplete Banner -->
+      <div id="onboardingIncompleteBanner"
+        class="hidden rounded-brand border border-primary-border bg-primary-light p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <i data-lucide="wand-2" class="w-5 h-5 text-primary shrink-0 mt-0.5"></i>
+          <div class="text-xs text-charcoal space-y-0.5">
+            <p class="font-bold">Finish your 2-minute Shop Onboarding</p>
+            <p class="text-muted">Add your shop timings, products &amp; FAQs once so Gemini AI replies accurately
+              without guessing.</p>
           </div>
+        </div>
+        <button id="bannerStartOnboardingBtn" type="button"
+          class="px-4 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold shrink-0 shadow-soft transition">
+          Complete Setup
+        </button>
+      </div>
 
-          <!-- Column 2: Chat Thread (md:col-span-5) -->
-          <div class="md:col-span-5 border-r border-card-border flex flex-col bg-canvas/30 justify-between">
-            
-            <!-- Chat Thread Header with AI Takeover Toggle -->
-            <div class="p-3.5 bg-card border-b border-card-border flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 overflow-hidden">
-                <div id="chatActiveAvatar" class="w-8 h-8 rounded-full bg-slate-accent text-offwhite flex items-center justify-center text-xs font-bold shrink-0">
-                  SA
-                </div>
-                <div class="truncate">
-                  <p id="chatActiveName" class="text-xs font-bold text-charcoal truncate">Smt. Sunita Agarwal</p>
-                  <p id="chatActivePhone" class="text-[10px] text-muted truncate">+91 98290 11223</p>
-                </div>
-              </div>
+      <!-- =================================================================== -->
+      <!-- VIEW 1: DASHBOARD OVERVIEW                                          -->
+      <!-- =================================================================== -->
+      <section id="viewDashboard" class="view-panel active space-y-5">
 
-              <!-- "Take over from AI" Toggle -->
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="text-[10px] font-extrabold uppercase text-muted">AI Auto</span>
-                <label class="relative inline-flex items-center cursor-pointer">
-                  <input id="chatAiToggle" type="checkbox" class="sr-only peer">
-                  <div class="w-9 h-5 bg-card-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-offwhite after:border-card-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
-                </label>
-              </div>
-            </div>
-
-            <!-- Messages Thread Container -->
-            <div id="chatMessagesContainer" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
-              <!-- Rendered dynamically by app.js -->
-            </div>
-
-            <!-- Quick Template Snippets Bar -->
-            <div class="px-3 py-1.5 bg-card border-t border-card-border flex items-center gap-1.5 overflow-x-auto text-[11px]">
-              <span class="text-muted font-bold text-[10px] shrink-0">Quick:</span>
-              <button class="quick-reply-btn px-2.5 py-1 rounded bg-canvas border border-card-border text-charcoal hover:bg-sidebar whitespace-nowrap">
-                Today's Gold 22K Rate
-              </button>
-              <button class="quick-reply-btn px-2.5 py-1 rounded bg-canvas border border-card-border text-charcoal hover:bg-sidebar whitespace-nowrap">
-                Showroom Timings
-              </button>
-              <button class="quick-reply-btn px-2.5 py-1 rounded bg-canvas border border-card-border text-charcoal hover:bg-sidebar whitespace-nowrap">
-                UPI Payment QR
-              </button>
-            </div>
-
-            <!-- Message Composer -->
-            <form id="chatComposerForm" class="p-3 bg-card border-t border-card-border flex items-center gap-2">
-              <button type="button" aria-label="Attach File" class="p-2 text-muted hover:text-charcoal rounded-md hover:bg-canvas">
-                <i data-lucide="paperclip" class="w-4 h-4"></i>
-              </button>
-              <input 
-                id="chatMessageInput"
-                type="text" 
-                placeholder="Type your message in Hindi or English..." 
-                class="flex-1 px-3 py-2 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal focus:outline-none focus:ring-1 focus:ring-slate-accent"
-              >
-              <button type="submit" aria-label="Send message" class="p-2 rounded-brand-sm bg-slate-accent text-offwhite hover:bg-slate-hover transition">
-                <i data-lucide="send" class="w-4 h-4"></i>
-              </button>
-            </form>
-
-          </div>
-
-          <!-- Column 3: Customer Details Panel (md:col-span-3) -->
-          <div class="md:col-span-3 p-4 bg-sidebar/30 flex flex-col justify-between space-y-4 overflow-y-auto">
-            <div class="space-y-4">
-              <div class="text-center pb-3 border-b border-card-border">
-                <div id="detailsAvatar" class="w-12 h-12 rounded-full bg-slate-accent text-offwhite flex items-center justify-center text-sm font-bold mx-auto mb-2">
-                  SA
-                </div>
-                <h4 id="detailsName" class="text-sm font-bold text-charcoal">Smt. Sunita Agarwal</h4>
-                <p id="detailsPhone" class="text-xs text-muted">+91 98290 11223</p>
-                <p id="detailsCity" class="text-[11px] text-muted">Jaipur (C-Scheme)</p>
-              </div>
-
-              <!-- Tags -->
-              <div>
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-muted mb-1.5">Tags</p>
-                <div id="detailsTagsContainer" class="flex flex-wrap gap-1.5">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-light text-primary border border-primary-border">VIP Client</span>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-light text-primary border border-primary-border">Gold Buyer</span>
-                </div>
-              </div>
-
-              <!-- Assignee -->
-              <div>
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-muted mb-1">Assigned Staff</p>
-                <select id="detailsAssignSelect" class="w-full p-2 text-xs bg-canvas rounded-brand-sm border border-card-border text-charcoal focus:outline-none">
-                  <option value="Rajesh Sharma">Rajesh Sharma (Admin)</option>
-                  <option value="Pooja Verma">Pooja Verma (Store Mgr)</option>
-                  <option value="AI Assistant">AI Assistant (Auto)</option>
-                </select>
-              </div>
-
-              <!-- Notes -->
-              <div>
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-muted mb-1">Customer Notes</p>
-                <textarea 
-                  id="detailsNotesInput"
-                  rows="3" 
-                  class="w-full p-2 text-xs bg-canvas rounded-brand-sm border border-card-border text-charcoal focus:outline-none"
-                  placeholder="Add notes about budget, preferences..."
-                >Interested in 22K antique bridal necklace set for daughter's wedding in January.</textarea>
-              </div>
-            </div>
-
+        <!-- Shop Memory Completeness Card -->
+        <div class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <button id="sendLookbookTemplateBtn" class="w-full py-2.5 rounded-brand-sm bg-primary text-white font-bold text-xs hover:bg-primary-hover transition shadow-xs flex items-center justify-center gap-1.5">
-                <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
-                <span>Send WhatsApp Lookbook PDF</span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-primary">Shop Memory Completeness</span>
+                <span id="completenessPercentBadge"
+                  class="px-2 py-0.5 rounded-full text-xs font-bold bg-primary-light text-primary-deep border border-primary-border">0%</span>
+              </div>
+              <h2 id="completenessSummaryText" class="text-base font-bold text-charcoal mt-1">
+                Checking your shop memory...
+              </h2>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-goto="shop-memory"
+                class="px-3.5 py-2 rounded-brand-sm bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-soft transition">
+                Teach AI More
+              </button>
+              <button type="button" id="overviewOnboardingBtn"
+                class="px-3.5 py-2 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary transition">
+                Launch Onboarding
               </button>
             </div>
           </div>
 
-        </div>
-      </div>
-
-      <!-- ===================================================================== -->
-      <!-- VIEW 3: BROADCASTS PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewBroadcasts" class="app-view hidden space-y-8">
-        
-        <!-- Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-6 rounded-brand border border-card-border shadow-soft">
-          <div>
-            <h2 class="text-xl font-extrabold text-charcoal">Meta Cloud API Broadcasts</h2>
-            <p class="text-xs text-muted">Official approved templates • 100% Ban Protection • Delivery telemetry</p>
+          <div class="w-full h-2.5 bg-canvas rounded-full overflow-hidden border border-card-border">
+            <div id="completenessBar" class="h-full bg-primary rounded-full transition-all duration-300"
+              style="width: 0%;"></div>
           </div>
-          <button id="startBroadcastStepperBtn" class="inline-flex items-center gap-2 px-4 py-2 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition shadow-soft">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>Create Campaign</span>
-          </button>
+
+          <div id="completenessMissingList" class="flex flex-wrap gap-2 text-xs"></div>
         </div>
 
-        <!-- Stepper Wizard & Live Smartphone Bezel Preview -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          <!-- Stepper Form (8 cols) -->
-          <div class="lg:col-span-7 bg-card rounded-brand border border-card-border p-6 shadow-card space-y-6">
-            
-            <!-- Step Indicators -->
-            <div class="flex items-center justify-between border-b border-card-border pb-4">
-              <div class="flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full bg-slate-accent text-offwhite text-xs font-bold flex items-center justify-center">1</span>
-                <span class="text-xs font-bold text-charcoal">Audience</span>
+        <!-- Real Metrics Cards -->
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Workspace Activity Summary</span>
+          <span id="overviewExampleDataPill"
+            class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800">
+            Example data
+          </span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-card border border-card-border rounded-brand p-4 shadow-card">
+            <div class="flex items-center justify-between text-xs text-muted font-medium">
+              <span>Active Contacts</span>
+              <i data-lucide="users" class="w-4 h-4 text-primary"></i>
+            </div>
+            <p id="statTotalContacts" class="text-2xl font-bold text-charcoal mt-2">0</p>
+            <p class="text-[11px] text-muted mt-1"><span id="statNeedsHumanContacts">0</span> marked Needs Human</p>
+          </div>
+
+          <div class="bg-card border border-card-border rounded-brand p-4 shadow-card">
+            <div class="flex items-center justify-between text-xs text-muted font-medium">
+              <span>Customer Messages</span>
+              <i data-lucide="message-circle" class="w-4 h-4 text-primary"></i>
+            </div>
+            <p id="statCustomerMessages" class="text-2xl font-bold text-charcoal mt-2">0</p>
+            <p class="text-[11px] text-muted mt-1"><span id="statTotalMessages">0</span> total logged events</p>
+          </div>
+
+          <div class="bg-card border border-card-border rounded-brand p-4 shadow-card">
+            <div class="flex items-center justify-between text-xs text-muted font-medium">
+              <span>AI Auto-Replies</span>
+              <i data-lucide="bot" class="w-4 h-4 text-status-success"></i>
+            </div>
+            <p id="statAiReplies" class="text-2xl font-bold text-charcoal mt-2">0</p>
+            <p class="text-[11px] text-muted mt-1">Grounded in your Shop Memory</p>
+          </div>
+
+          <div class="bg-card border border-card-border rounded-brand p-4 shadow-card">
+            <div class="flex items-center justify-between text-xs text-muted font-medium">
+              <span>Shop Memory Facts</span>
+              <i data-lucide="brain" class="w-4 h-4 text-primary"></i>
+            </div>
+            <p id="statMemoryCount" class="text-2xl font-bold text-charcoal mt-2">0</p>
+            <p class="text-[11px] text-muted mt-1"><span id="statAgentReplies">0</span> manual replies sent</p>
+          </div>
+        </div>
+
+        <!-- Two Column Summary: Today's Rates + Recent Activity & Known Limits -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 bg-card border border-card-border rounded-brand p-5 shadow-card space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-charcoal">Today's Saved Rates</h3>
+              <button type="button" data-goto="rate-alerts" class="text-xs font-semibold text-primary hover:underline">
+                Manage →
+              </button>
+            </div>
+            <div id="overviewRatesList" class="space-y-2 text-xs text-muted">
+              <p>Loading daily rates...</p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 bg-card border border-card-border rounded-brand p-5 shadow-card space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-charcoal">Recent WhatsApp Activity</h3>
+              <button type="button" data-goto="inbox" class="text-xs font-semibold text-primary hover:underline">
+                Open Inbox →
+              </button>
+            </div>
+            <div id="overviewRecentEvents" class="space-y-2 text-xs text-muted">
+              <p>No activity yet.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Explicit Known Limits Transparency Card -->
+        <div class="bg-card border border-card-border rounded-brand p-4 shadow-card">
+          <div class="flex items-start gap-3">
+            <i data-lucide="info" class="w-4 h-4 text-primary shrink-0 mt-0.5"></i>
+            <div class="text-xs text-muted space-y-1">
+              <p class="font-semibold text-charcoal">Important WhatsApp Cloud API Rules &amp; Known Limits</p>
+              <ul class="list-disc pl-4 space-y-0.5">
+                <li><strong>24-Hour Reply Window:</strong> Free-form replies &amp; broadcasts can only be sent within 24
+                  hours of a customer's last WhatsApp message.</li>
+                <li><strong>Cold Outbound Requires Approved Templates:</strong> For customers beyond 24h, enter an
+                  approved Meta WhatsApp template name in Inbox or Send Messages.</li>
+                <li><strong>Text-First AI:</strong> Customer voice notes, images, and PDFs are politely acknowledged
+                  with a text reply asking them to type their question or wait for staff.</li>
+                <li><strong>Single-Owner Shop Scope:</strong> Each account manages one isolated shop workspace
+                  (`owner_id`) without staff RBAC in this version.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 2: LIVE INBOX (Fixed Flexbox + 24h Window + AI Toggle)         -->
+      <!-- =================================================================== -->
+      <section id="viewInbox" class="view-panel h-[calc(100vh-8.5rem)] min-h-0">
+        <div
+          class="bg-card border border-card-border rounded-brand shadow-card h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+
+          <!-- Col 1: Contact Threads -->
+          <div
+            class="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-card-border flex flex-col min-h-0 max-h-60 lg:max-h-none">
+            <div class="p-3 border-b border-card-border space-y-2.5 shrink-0">
+              <div class="flex gap-1.5">
+                <button type="button" data-inbox-filter="all"
+                  class="inbox-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-primary text-white">
+                  All
+                </button>
+                <button type="button" data-inbox-filter="needs_human"
+                  class="inbox-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">
+                  Needs Human
+                </button>
               </div>
-              <div class="h-0.5 w-12 bg-card-border"></div>
-              <div class="flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full bg-canvas text-charcoal border border-card-border text-xs font-bold flex items-center justify-center">2</span>
-                <span class="text-xs font-bold text-muted">Template</span>
+              <div class="relative">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="inboxSearchInput" type="text" placeholder="Search customer or phone..."
+                  class="w-full pl-8 pr-3 py-1.5 text-xs bg-canvas border border-card-border rounded-lg focus:outline-none focus:border-primary">
               </div>
-              <div class="h-0.5 w-12 bg-card-border"></div>
-              <div class="flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full bg-canvas text-charcoal border border-card-border text-xs font-bold flex items-center justify-center">3</span>
-                <span class="text-xs font-bold text-muted">Schedule</span>
+            </div>
+            <div id="inboxContactList" class="flex-1 min-h-0 overflow-y-auto divide-y divide-card-border">
+              <p class="p-4 text-xs text-muted">Loading conversations...</p>
+            </div>
+          </div>
+
+          <!-- Col 2: Conversation Thread & Pinned Composer -->
+          <div class="lg:col-span-6 flex flex-col min-h-0 bg-canvas/30">
+            <!-- Header (Pinned) -->
+            <div class="px-4 py-3 bg-card border-b border-card-border flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="chatCustomerAvatar"
+                  class="w-9 h-9 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  ?
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 id="chatCustomerName" class="text-sm font-bold text-charcoal truncate">Select a conversation
+                    </h3>
+                    <span id="chatWindow24hBadge"
+                      class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full border"></span>
+                  </div>
+                  <p id="chatCustomerMeta" class="text-[11px] text-muted truncate">Pick a contact on the left</p>
+                </div>
+              </div>
+
+              <button id="aiAutoToggleBtn" type="button"
+                class="hidden items-center gap-2 px-2.5 py-1.5 rounded-full border border-card-border bg-canvas text-xs font-semibold shrink-0 transition"
+                title="Toggle AI Auto-Reply for this customer">
+                <span id="aiAutoLabel">AI AUTO</span>
+                <span id="aiAutoSwitch"
+                  class="w-8 h-4 rounded-full bg-primary relative inline-flex items-center px-0.5 transition">
+                  <span id="aiAutoKnob" class="w-3 h-3 rounded-full bg-white translate-x-4 transition-transform"></span>
+                </span>
+              </button>
+            </div>
+
+            <!-- Messages Scrollable Area -->
+            <div id="chatMessagesArea" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+              <div class="h-full flex flex-col items-center justify-center text-center text-muted text-xs">
+                <i data-lucide="message-square" class="w-8 h-8 mb-2 opacity-40"></i>
+                <p>Select a customer on the left to read messages or send a reply.</p>
               </div>
             </div>
 
-            <!-- Step 1: Audience & CSV Upload -->
-            <div class="space-y-4">
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Campaign Name</label>
-                <input 
-                  id="bcCampaignName" 
-                  type="text" 
-                  value="Wedding Season Antique Preview 2026" 
-                  class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal font-semibold focus:outline-none focus:ring-1 focus:ring-slate-accent"
-                >
-              </div>
+            <!-- Quick Reply Chips (Pinned) -->
+            <div id="quickReplyBar"
+              class="px-4 py-2 bg-card border-t border-card-border flex items-center gap-1.5 overflow-x-auto shrink-0">
+              <span class="text-[10px] font-semibold text-muted shrink-0">Quick:</span>
+              <button type="button" data-quick-reply="Namaste! How can we help you today?"
+                class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] hover:border-primary shrink-0 transition">
+                Greeting
+              </button>
+              <button type="button" data-quick-reply="Yes, this item is currently available in our shop."
+                class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] hover:border-primary shrink-0 transition">
+                Available
+              </button>
+              <button type="button" data-quick-reply="Please share your requirement and our team will call you shortly."
+                class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] hover:border-primary shrink-0 transition">
+                Callback
+              </button>
+            </div>
 
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Upload Customer CSV or Select Segment</label>
-                <div class="p-4 bg-canvas rounded-brand-sm border-2 border-dashed border-card-border text-center space-y-2">
-                  <i data-lucide="file-spreadsheet" class="w-8 h-8 text-slate-accent mx-auto"></i>
-                  <p class="text-xs font-semibold text-charcoal">Drag and drop client CSV here</p>
-                  <p class="text-[10px] text-muted">Columns: Name, Phone (with 91), City, Tag</p>
-                  <button type="button" class="px-3 py-1 rounded bg-card border border-card-border text-[11px] font-bold text-charcoal hover:bg-sidebar">
-                    Choose Excel / CSV File
+            <!-- Composer Bar (Always Visible, Pinned) -->
+            <form id="chatComposerForm" class="p-3 bg-card border-t border-card-border space-y-2 shrink-0">
+              <div id="chatTemplateRow" class="hidden flex items-center gap-2 text-xs">
+                <span class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 shrink-0">24h Closed —
+                  Template:</span>
+                <input id="replyTemplateInput" type="text" placeholder="Approved Meta template name (e.g. hello_world)"
+                  class="flex-1 px-2.5 py-1 text-xs bg-canvas border border-amber-300 rounded-lg focus:outline-none focus:border-primary">
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="chatMessageInput" type="text" placeholder="Type WhatsApp reply..."
+                  class="flex-1 px-3.5 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                <button id="sendReplyBtn" type="submit"
+                  class="px-4 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center gap-1.5 shadow-soft transition shrink-0">
+                  <span>Send</span>
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <p id="chatComposerHint" class="text-[10px] text-muted hidden"></p>
+            </form>
+          </div>
+
+          <!-- Col 3: Contact Details & Notes -->
+          <div
+            class="hidden lg:flex lg:col-span-3 border-l border-card-border flex-col min-h-0 overflow-y-auto p-4 space-y-4">
+            <div class="text-center pb-3 border-b border-card-border">
+              <div id="detailAvatar"
+                class="w-12 h-12 rounded-full bg-primary text-white font-bold text-base flex items-center justify-center mx-auto">
+                ?
+              </div>
+              <h4 id="detailName" class="text-sm font-bold text-charcoal mt-2">No Customer Selected</h4>
+              <p id="detailPhone" class="text-xs font-mono text-muted mt-0.5">—</p>
+              <p id="detailCity" class="text-[11px] text-muted mt-0.5">—</p>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-muted">Tags</label>
+                <button id="addTagBtn" type="button" class="text-[11px] font-semibold text-primary hover:underline">+
+                  Add Tag</button>
+              </div>
+              <div id="detailTagsContainer" class="flex flex-wrap gap-1.5">
+                <span class="text-xs text-muted">No tags</span>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[11px] font-bold uppercase tracking-wider text-muted block">Customer Notes</label>
+              <textarea id="detailNotes" rows="4" placeholder="Add preferences, budget or follow-up notes..."
+                class="w-full p-2.5 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary"></textarea>
+              <button id="saveContactNotesBtn" type="button"
+                class="w-full py-1.5 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary transition">
+                Save Notes
+              </button>
+            </div>
+
+            <div class="pt-2 border-t border-card-border">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-charcoal cursor-pointer">
+                <input id="detailOptedInCheckbox" type="checkbox"
+                  class="rounded border-card-border text-primary focus:ring-primary">
+                <span>Opted-in for shop broadcasts</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 3: SHOP MEMORY (CRUD + Magic Draft Extractor + Test Your AI)   -->
+      <!-- =================================================================== -->
+      <section id="viewShopMemory" class="view-panel space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- Left Column: Knowledge Base + Magic Draft Extractor -->
+          <div class="lg:col-span-7 space-y-5">
+
+            <!-- Toolbar & Tabs -->
+            <div class="bg-card border border-card-border rounded-brand p-4 shadow-card space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-charcoal">Shop Memory Knowledge Base</h2>
+                  <p class="text-xs text-muted">Everything active here powers your WhatsApp AI replies and Test Sandbox.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="openPromptPreviewBtn" type="button"
+                    class="px-3 py-1.5 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary flex items-center gap-1.5 transition">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    <span>Preview what AI knows</span>
+                  </button>
+                  <button id="openAddMemoryBtn" type="button"
+                    class="px-3.5 py-1.5 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center gap-1.5 shadow-soft transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Add Memory Item</span>
                   </button>
                 </div>
-                <div class="mt-2 flex items-center justify-between text-xs text-muted">
-                  <span>Selected: <strong>VIP &amp; Gold Buyers (1,420 contacts)</strong></span>
-                  <span class="text-status-success font-bold flex items-center gap-1"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Validated</span>
+              </div>
+
+              <!-- Filter Tabs & Search -->
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-memory-tab="all"
+                    class="memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-primary text-white">All</button>
+                  <button type="button" data-memory-tab="product"
+                    class="memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">Products</button>
+                  <button type="button" data-memory-tab="faq"
+                    class="memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">FAQs</button>
+                  <button type="button" data-memory-tab="policy"
+                    class="memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">Policies</button>
+                  <button type="button" data-memory-tab="note"
+                    class="memory-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">Notes</button>
+                </div>
+
+                <div class="relative sm:w-52">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                  <input id="memorySearchInput" type="text" placeholder="Search memory..."
+                    class="w-full pl-8 pr-3 py-1.5 text-xs bg-canvas border border-card-border rounded-lg focus:outline-none focus:border-primary">
                 </div>
               </div>
+            </div>
 
-              <!-- Step 2: Template Selection -->
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Approved Meta Template</label>
-                <select id="bcTemplateSelect" class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal font-semibold focus:outline-none">
-                  <option value="daily_gold_rate_alert">daily_gold_rate_alert (Marketing / Hinglish)</option>
-                  <option value="wedding_bridal_preview_v2" selected>wedding_bridal_preview_v2 (Marketing / Festive)</option>
-                  <option value="kirana_order_confirmation">kirana_order_confirmation (Utility / Receipts)</option>
-                </select>
+            <!-- Paste Anything Magic Draft Extractor -->
+            <div class="bg-card border border-card-border rounded-brand p-4 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="wand-2" class="w-4 h-4 text-primary"></i>
+                  <h3 class="text-sm font-bold text-charcoal">Paste Anything About Your Shop</h3>
+                </div>
+                <span class="text-[11px] font-medium text-muted">Review Drafts Before Saving</span>
               </div>
-
-              <!-- Step 3: Action Buttons -->
-              <div class="pt-4 border-t border-card-border flex items-center justify-between">
-                <span class="text-xs text-muted">Cost: 1,420 credits (Est. ₹142)</span>
-                <button id="dispatchBroadcastBtn" class="px-6 py-2.5 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition shadow-soft flex items-center gap-2">
-                  <span>Schedule &amp; Dispatch</span>
-                  <i data-lucide="send" class="w-4 h-4"></i>
+              <textarea id="memoryExtractorInput" rows="3"
+                placeholder="Paste your WhatsApp menu, brochure, festival offer, return policy, or shop notes here — AI will turn them into clean DRAFT items for your approval..."
+                class="w-full p-3 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary"></textarea>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] text-muted">Drafts are NEVER auto-saved until you accept them.</p>
+                <button id="extractMemoryBtn" type="button"
+                  class="px-3.5 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center gap-1.5 shadow-soft transition shrink-0">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>Extract Draft Items</span>
                 </button>
               </div>
 
-            </div>
-
-          </div>
-
-          <!-- Live Phone-style Preview Bezel (5 cols) -->
-          <div class="lg:col-span-5 flex flex-col items-center">
-            <span class="text-xs font-bold text-muted mb-2 uppercase tracking-wider">Live WhatsApp Phone Preview</span>
-            
-            <div class="w-72 bg-charcoal rounded-[36px] p-3 shadow-float border-4 border-card-border/80">
-              <!-- Speaker & Camera Notch -->
-              <div class="w-20 h-4 bg-charcoal-soft rounded-full mx-auto mb-2"></div>
-              
-              <!-- Screen View -->
-              <div class="bg-[#ECE5DD] dark:bg-[#1E2325] rounded-[24px] p-3 min-h-[380px] flex flex-col justify-between text-charcoal">
-                
-                <!-- Chat top bar in phone -->
-                <div class="flex items-center gap-2 pb-2 border-b border-black/10">
-                  <div class="w-7 h-7 rounded-full bg-slate-accent text-offwhite flex items-center justify-center text-[10px] font-bold">
-                    SJ
-                  </div>
-                  <div>
-                    <p class="text-[11px] font-bold text-charcoal leading-tight">Sharma Jewellers</p>
-                    <p class="text-[9px] text-muted leading-tight">Official Business Account</p>
-                  </div>
-                </div>
-
-                <!-- WhatsApp Message Bubble -->
-                <div class="bg-card rounded-brand-sm p-3 shadow-xs space-y-2 text-xs border border-card-border/60">
-                  <p class="font-bold text-charcoal">🌟 Wedding Season 2026 Antique Collection</p>
-                  <p class="text-muted leading-snug">
-                    Namaste Sunita ji! Hamara latest hand-crafted Jadau aur Kundan bridal jewellery collection MI Road showroom me live ho chuka hai.
-                  </p>
-                  <p class="text-charcoal font-semibold">Flat 9% making charges on early bridal bookings this week!</p>
-                  <span class="text-[9px] text-muted block text-right">10:30 AM</span>
-
-                  <!-- WhatsApp CTA Button Inside Bubble -->
-                  <div class="pt-2 border-t border-card-border/60">
-                    <button class="w-full py-1.5 rounded bg-slate-subtle text-slate-accent font-bold text-[11px] text-center flex items-center justify-center gap-1">
-                      <i data-lucide="download" class="w-3 h-3"></i>
-                      <span>View Lookbook PDF (4MB)</span>
+              <!-- Draft Review Box -->
+              <div id="extractorDraftReview" class="hidden pt-3 border-t border-card-border space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-charcoal">Extracted Drafts (Review &amp; Edit)</span>
+                  <div class="flex gap-2">
+                    <button id="discardDraftsBtn" type="button"
+                      class="px-2.5 py-1 rounded-lg border border-card-border text-xs text-muted hover:text-charcoal">Discard</button>
+                    <button id="saveExtractedDraftsBtn" type="button"
+                      class="px-3 py-1 rounded-lg bg-status-success text-white text-xs font-semibold hover:opacity-90 transition">
+                      Save Selected to Memory
                     </button>
                   </div>
                 </div>
+                <div id="extractorDraftCards" class="space-y-2"></div>
+              </div>
+            </div>
 
-                <div class="text-[9px] text-center text-muted">
-                  End-to-end encrypted • Meta Cloud API
+            <!-- Saved Shop Memory Items -->
+            <div id="memoryItemsList" class="space-y-3">
+              <div class="bg-card border border-card-border rounded-brand p-6 text-center text-xs text-muted">
+                Loading Shop Memory items...
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Interactive "Test your AI" Sandbox -->
+          <div
+            class="lg:col-span-5 bg-card border border-card-border rounded-brand shadow-card flex flex-col h-[620px] min-h-0 sticky top-4">
+            <div class="p-4 border-b border-card-border flex items-center justify-between gap-2 shrink-0">
+              <div>
+                <h3 class="text-sm font-bold text-charcoal flex items-center gap-2">
+                  <i data-lucide="bot" class="w-4 h-4 text-primary"></i>
+                  <span>Test Your AI</span>
+                </h3>
+                <p class="text-[11px] text-muted">Ask a customer question before connecting Meta live</p>
+              </div>
+              <button id="testAiResetBtn" type="button"
+                class="px-2.5 py-1 rounded-lg bg-canvas border border-card-border text-xs text-muted hover:text-charcoal transition">
+                Clear
+              </button>
+            </div>
+
+            <div id="testAiChatMessages" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 bg-canvas/40">
+              <div class="bg-card border border-card-border rounded-brand-sm p-3 text-xs text-muted space-y-1.5">
+                <p class="font-semibold text-charcoal">Try asking like a real customer:</p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <button type="button" data-test-q="What are your shop timings today?"
+                    class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] text-charcoal hover:border-primary transition">
+                    Shop timings?
+                  </button>
+                  <button type="button" data-test-q="Aaj ka rate aur home delivery charges kya hain?"
+                    class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] text-charcoal hover:border-primary transition">
+                    Rate &amp; delivery?
+                  </button>
+                  <button type="button" data-test-q="Do you give 90% credit without KYC?"
+                    class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] text-charcoal hover:border-primary transition">
+                    Unknown rule test
+                  </button>
                 </div>
+              </div>
+            </div>
 
+            <form id="testAiForm" class="p-3 border-t border-card-border flex items-center gap-2 shrink-0">
+              <input id="testAiQuestionInput" type="text" placeholder="Type a customer question..."
+                class="flex-1 px-3 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              <button id="testAiSendBtn" type="submit"
+                class="px-4 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-soft transition">
+                Test AI
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 4: SEND MESSAGES (Broadcast + AI Draft + 24h Meta Eligibility) -->
+      <!-- =================================================================== -->
+      <section id="viewSendMessages" class="view-panel space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+          <!-- Composer + AI Draft + Audience -->
+          <div class="lg:col-span-7 bg-card border border-card-border rounded-brand p-5 shadow-card space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-charcoal">Send WhatsApp Messages</h2>
+                <p class="text-xs text-muted">Draft announcements with AI and obey Meta's 24-hour customer rule.</p>
+              </div>
+            </div>
+
+            <!-- Audience Selection -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1">Audience Segment</label>
+                <select id="broadcastAudienceSelect"
+                  class="w-full px-3 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                  <option value="all">All Contacts</option>
+                  <option value="opted_in">Opted-in Customers Only</option>
+                  <option value="tag">Filter by Tag</option>
+                </select>
+              </div>
+              <div id="broadcastTagWrap" class="hidden">
+                <label class="block text-xs font-semibold text-charcoal mb-1">Tag Name</label>
+                <input id="broadcastTagInput" type="text" placeholder="e.g., VIP Client, Bridal"
+                  class="w-full px-3 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+            </div>
+
+            <!-- Live 24h Eligibility Banner -->
+            <div id="broadcastEligibilityBanner"
+              class="rounded-brand-sm p-3 bg-primary-light border border-primary-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div class="space-y-0.5">
+                <p id="eligibilityHeadline" class="font-bold text-primary-deep">Checking 24-hour Meta eligibility...</p>
+                <p id="eligibilitySubline" class="text-[11px] text-charcoal-soft">
+                  Customers who messaged in the last 24h receive free-form text; older contacts require an approved
+                  template.
+                </p>
+              </div>
+              <button id="checkEligibilityBtn" type="button"
+                class="px-3 py-1 rounded-lg bg-card border border-primary-border text-xs font-semibold text-primary-deep hover:bg-canvas shrink-0">
+                Refresh Check
+              </button>
+            </div>
+
+            <!-- Draft with AI -->
+            <div class="p-3 rounded-brand-sm bg-canvas border border-card-border space-y-2">
+              <label class="block text-xs font-bold text-charcoal flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-primary"></i>
+                <span>Draft with AI</span>
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="aiDraftIntentInput" type="text"
+                  placeholder="e.g., Weekend 20% off making charges on gold bangles..."
+                  class="flex-1 px-3 py-2 text-xs bg-card border border-card-border rounded-lg focus:outline-none focus:border-primary">
+                <button id="aiDraftBtn" type="button"
+                  class="px-3.5 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition shrink-0">
+                  Generate Draft
+                </button>
+              </div>
+            </div>
+
+            <!-- Message Fields -->
+            <form id="broadcastForm" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1">Campaign Title (Optional)</label>
+                <input id="broadcastNameInput" type="text" placeholder="e.g., Festive Rate & Offer Update"
+                  class="w-full px-3 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
               </div>
 
+              <div>
+                <label class="block text-xs font-semibold text-charcoal mb-1">Message Text</label>
+                <textarea id="broadcastMessageInput" rows="5" required
+                  placeholder="Write your WhatsApp message or click 'Generate Draft' above..."
+                  class="w-full p-3 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary"></textarea>
+              </div>
+
+              <div
+                class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-brand-sm bg-canvas border border-card-border">
+                <div>
+                  <label class="block text-[11px] font-semibold text-charcoal mb-1">Approved Meta Template Name
+                    (Optional)</label>
+                  <input id="broadcastTemplateInput" type="text" placeholder="e.g., hello_world (for >24h contacts)"
+                    class="w-full px-3 py-1.5 text-xs bg-card border border-card-border rounded-lg focus:outline-none focus:border-primary">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-charcoal mb-1">Template Language</label>
+                  <input id="broadcastTemplateLangInput" type="text" value="en"
+                    class="w-full px-3 py-1.5 text-xs bg-card border border-card-border rounded-lg focus:outline-none focus:border-primary">
+                </div>
+              </div>
+
+              <button id="sendBroadcastBtn" type="submit"
+                class="w-full py-2.5 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition flex items-center justify-center gap-2">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Send WhatsApp Messages Now</span>
+              </button>
+            </form>
+
+            <!-- Send Result Summary -->
+            <div id="broadcastResultBanner" class="hidden rounded-brand-sm p-3 text-xs border"></div>
+          </div>
+
+          <!-- Right Column: WhatsApp Bubble Preview + Broadcast History -->
+          <div class="lg:col-span-5 space-y-5">
+            <div class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-3">
+              <h3 class="text-sm font-bold text-charcoal">Live WhatsApp Preview</h3>
+              <div class="rounded-brand-sm p-4 bg-[#EFEAE2] dark:bg-slate-900 border border-card-border">
+                <div
+                  class="bg-white dark:bg-slate-800 rounded-xl p-3 shadow-sm max-w-[90%] text-xs text-charcoal whitespace-pre-wrap leading-relaxed"
+                  id="broadcastPreviewText">
+                  Your message preview will appear here...
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-3">
+              <h3 class="text-sm font-bold text-charcoal">Recent Broadcasts</h3>
+              <div id="broadcastHistoryList" class="space-y-2 text-xs text-muted">
+                <p>No broadcasts sent yet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 5: DAILY RATES                                                 -->
+      <!-- =================================================================== -->
+      <section id="viewRateAlerts" class="view-panel space-y-5">
+        <div class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-bold text-charcoal">Daily Shop Rates</h2>
+                <span id="ratesExampleBadge"
+                  class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800">
+                  Example data
+                </span>
+              </div>
+              <p class="text-xs text-muted">Saved rates are injected live into AI answers and can be broadcast to active
+                24h customers.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="openAddRateModalBtn" type="button"
+                class="px-3.5 py-2 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Add Rate</span>
+              </button>
+              <button id="testRatesBtn" type="button"
+                class="px-3.5 py-2 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary flex items-center gap-1.5 transition">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                <span>Send Test to My Phone</span>
+              </button>
+              <button id="broadcastRatesBtn" type="button"
+                class="px-4 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center gap-1.5 shadow-soft transition">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Update &amp; Broadcast Today's Rates</span>
+              </button>
             </div>
           </div>
 
-        </div>
-
-        <!-- Broadcast History Table -->
-        <div class="bg-card rounded-brand border border-card-border shadow-soft p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-extrabold text-charcoal">Campaign History</h3>
-            <span class="text-xs text-muted">Showing past broadcasts</span>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-sidebar/50 border-b border-card-border text-muted uppercase font-bold">
-                <tr>
-                  <th class="py-3 px-4">Campaign Name</th>
-                  <th class="py-3 px-4">Template</th>
-                  <th class="py-3 px-4">Recipients</th>
-                  <th class="py-3 px-4">Delivered</th>
-                  <th class="py-3 px-4">Read</th>
-                  <th class="py-3 px-4">Status</th>
-                </tr>
-              </thead>
-              <tbody id="broadcastHistoryTbody" class="divide-y divide-card-border">
-                <!-- Rendered dynamically by app.js -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- ===================================================================== -->
-      <!-- VIEW 4: RATE ALERTS PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewRateAlerts" class="app-view hidden space-y-8">
-        
-        <!-- Header -->
-        <div class="bg-card p-6 rounded-brand border border-card-border shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 class="text-xl font-extrabold text-charcoal">Daily Commodity &amp; Rate Alert Manager</h2>
-              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-primary-light text-primary border border-primary-border">
-                Jewellers &amp; Kirana
-              </span>
-            </div>
-            <p class="text-xs text-muted mt-1">
-              Automated morning broadcast with 1-click update. Scheduled for opening bell at 10:30 AM IST.
-            </p>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button id="sendTestRateAlertDirectBtn" class="px-4 py-2 rounded-brand-sm bg-card border border-card-border text-xs font-bold text-charcoal hover:bg-sidebar transition">
-              Send Test to WhatsApp
-            </button>
-            <button id="saveAllRatesBtn" class="px-5 py-2 rounded-brand-sm bg-primary text-white text-xs font-bold hover:bg-primary-hover transition shadow-soft">
-              Update &amp; Broadcast Today's Rates
-            </button>
-          </div>
-        </div>
-
-        <!-- Schedule Settings & Items Editor -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          <!-- Rates Table Editor (8 cols) -->
-          <div class="lg:col-span-8 bg-card rounded-brand border border-card-border p-6 shadow-card space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-extrabold text-charcoal">Today's Active Commodities</h3>
-              <span class="text-xs text-muted">Click any rate to edit today's market fix</span>
-            </div>
-
-            <!-- Items Table -->
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-sidebar/50 border-b border-card-border text-muted uppercase font-bold">
-                  <tr>
-                    <th class="py-2.5 px-3">Item Name</th>
-                    <th class="py-2.5 px-3">Today's Rate</th>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-card-border text-muted uppercase text-[10px]">
+                    <th class="py-2.5 pr-3">Item / Commodity</th>
                     <th class="py-2.5 px-3">Unit</th>
-                    <th class="py-2.5 px-3">Change (24h)</th>
-                    <th class="py-2.5 px-3">Action</th>
+                    <th class="py-2.5 px-3">Rate (₹)</th>
+                    <th class="py-2.5 px-3">Trend / Note</th>
+                    <th class="py-2.5 pl-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody id="rateAlertsEditorTbody" class="divide-y divide-card-border">
-                  <!-- Rendered dynamically by app.js -->
+                <tbody id="rateAlertsTableBody" class="divide-y divide-card-border">
+                  <tr>
+                    <td colspan="5" class="py-6 text-center text-muted">Loading rates...</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
 
-            <!-- Schedule Frequency Controls -->
-            <div class="pt-4 border-t border-card-border grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Scheduled Broadcast Time</label>
-                <input type="time" value="10:30" class="p-2 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal font-semibold focus:outline-none">
-                <span class="text-[10px] text-muted block mt-1">Indian Standard Time (IST)</span>
+            <div class="lg:col-span-4 space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Formatted WhatsApp Preview</h3>
+              <div class="rounded-brand-sm p-4 bg-[#EFEAE2] dark:bg-slate-900 border border-card-border">
+                <pre id="ratePreviewBubble"
+                  class="font-sans whitespace-pre-wrap text-xs bg-white dark:bg-slate-800 rounded-xl p-3 text-charcoal shadow-sm">No rates configured yet.</pre>
               </div>
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Broadcast Days</label>
-                <div class="flex items-center gap-1 text-[11px] font-bold">
-                  <span class="px-2 py-1 rounded bg-slate-accent text-offwhite">Mon</span>
-                  <span class="px-2 py-1 rounded bg-slate-accent text-offwhite">Tue</span>
-                  <span class="px-2 py-1 rounded bg-slate-accent text-offwhite">Wed</span>
-                  <span class="px-2 py-1 rounded bg-slate-accent text-offwhite">Thu</span>
-                  <span class="px-2 py-1 rounded bg-slate-accent text-offwhite">Fri</span>
-                  <span class="px-2 py-1 rounded bg-slate-accent text-offwhite">Sat</span>
-                  <span class="px-2 py-1 rounded bg-canvas border border-card-border text-muted">Sun</span>
-                </div>
-              </div>
+              <div id="rateActionStatus" class="hidden rounded-brand-sm p-3 text-xs border"></div>
             </div>
-
           </div>
-
-          <!-- Live WhatsApp Rate Alert Card Preview (4 cols) -->
-          <div class="lg:col-span-4 bg-card rounded-brand border border-card-border p-5 shadow-card space-y-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-muted">Formatted WhatsApp Output</h4>
-            
-            <div class="p-4 bg-canvas/80 rounded-brand-sm border border-card-border text-xs font-mono space-y-2 whitespace-pre-line leading-relaxed" id="liveRatePreviewText">
-🌟 *SHARMA JEWELLERS - DAILY GOLD &amp; SILVER RATES* 🌟
-Date: 24 Nov 2026
-• Gold 24K (999): ₹78,450 / 10g (▲ +₹320)
-• Gold 22K (916): ₹71,920 / 10g (▲ +₹290)
-• Silver 999: ₹92,500 / 1 kg (▼ -₹450)
-
-_Making charges flat 9% on all antique necklaces this week!_
-Reply '1' to view bridal lookbook.
-            </div>
-
-            <p class="text-[11px] text-muted italic">
-              Dispatches with official Meta template approval. High read rate ~86%.
-            </p>
-          </div>
-
         </div>
+      </section>
 
-      </div>
-
-      <!-- ===================================================================== -->
-      <!-- VIEW 5: AI ASSISTANT PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewAiAssistant" class="app-view hidden space-y-8">
-        
-        <div class="bg-card p-6 rounded-brand border border-card-border shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-extrabold text-charcoal">24/7 Hinglish AI Assistant &amp; Knowledge Base</h2>
-            <p class="text-xs text-muted">Trained on local retail queries with instant staff handoff triggers</p>
-          </div>
-          <button id="saveAiSettingsBtn" class="px-5 py-2 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition shadow-soft">
-            Save AI Settings
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          <!-- Knowledge & FAQ Configuration (7 cols) -->
-          <div class="lg:col-span-7 bg-card rounded-brand border border-card-border p-6 shadow-card space-y-5">
-            
-            <!-- Tone and Language -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Primary Conversation Language</label>
-                <select class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal font-semibold focus:outline-none">
-                  <option selected>Hinglish (Natural Roman Hindi + English)</option>
-                  <option>Pure Hindi (Devanagari)</option>
-                  <option>Standard English</option>
-                  <option>Auto-detect Customer Tongue</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-charcoal mb-1">Assistant Tone</label>
-                <select class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal font-semibold focus:outline-none">
-                  <option selected>Polite Indian Shopkeeper (Namaste ji)</option>
-                  <option>Modern Luxury Concierge</option>
-                  <option>Concise &amp; Fast FMCG</option>
-                </select>
-              </div>
+      <!-- =================================================================== -->
+      <!-- VIEW 6: CONTACTS (Merged Subscribers Opted-in Filter + CSV Import)  -->
+      <!-- =================================================================== -->
+      <section id="viewContacts" class="view-panel space-y-5">
+        <div class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-charcoal">Customer Directory</h2>
+              <p class="text-xs text-muted">Filter opted-in broadcast subscribers or customers flagged for human
+                follow-up.</p>
             </div>
-
-            <!-- FAQ Editor -->
-            <div class="space-y-3 pt-3 border-t border-card-border">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-charcoal">Frequently Asked Questions (Shop FAQs)</span>
-                <button type="button" class="text-xs font-bold text-slate-accent hover:underline">+ Add FAQ</button>
-              </div>
-
-              <div class="space-y-2 text-xs">
-                <div class="p-3 bg-canvas rounded-brand-sm border border-card-border space-y-1">
-                  <p class="font-bold text-charcoal">Q: Do you give hallmark certificate?</p>
-                  <p class="text-muted">A: Yes, 100% of our gold jewellery is BIS 916 Hallmarked with laser engraved HUID unique verification code.</p>
-                </div>
-                <div class="p-3 bg-canvas rounded-brand-sm border border-card-border space-y-1">
-                  <p class="font-bold text-charcoal">Q: Can I pay via UPI or Bank Transfer?</p>
-                  <p class="text-muted">A: Yes! We accept UPI (Google Pay, PhonePe, Paytm) and RTGS/NEFT for high value bullion bookings.</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Document Upload (UI only) -->
-            <div class="space-y-2 pt-3 border-t border-card-border">
-              <span class="text-xs font-bold text-charcoal">Upload Shop Catalogues &amp; Policies (UI Only)</span>
-              <div class="p-4 bg-canvas rounded-brand-sm border-2 border-dashed border-card-border text-center space-y-1.5">
-                <i data-lucide="file-up" class="w-6 h-6 text-muted mx-auto"></i>
-                <p class="text-xs font-semibold text-charcoal">Upload PDF Price Lists, Bridal Catalogues, or Exchange Policies</p>
-                <p class="text-[10px] text-muted">The AI uses these documents to quote specs and making charge rules.</p>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- "Test the Bot" Live Simulator Panel (5 cols) -->
-          <div class="lg:col-span-5 bg-card rounded-brand border border-card-border p-5 shadow-card flex flex-col h-[520px] justify-between">
-            <div class="flex items-center justify-between pb-3 border-b border-card-border">
-              <div class="flex items-center gap-2">
-                <i data-lucide="bot" class="w-4 h-4 text-slate-accent"></i>
-                <span class="text-xs font-bold text-charcoal">Test the Bot Simulator</span>
-              </div>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-status-success/20 text-status-success">Online</span>
-            </div>
-
-            <!-- Test Chat Stream -->
-            <div id="aiTestChatStream" class="flex-1 overflow-y-auto py-3 space-y-2.5 text-xs">
-              <div class="flex justify-start">
-                <div class="bg-canvas border border-card-border p-2.5 rounded-brand-sm rounded-tl-none max-w-[85%]">
-                  <p class="text-charcoal">Namaste! Main Chirpdesk AI assistant hoon. Mujhse rates, showroom timings ya bridal jewellery ke baare me puchiye.</p>
-                  <span class="text-[9px] text-muted block text-right mt-1">Bot</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Test Chat Input -->
-            <form id="aiTestChatForm" class="pt-3 border-t border-card-border flex items-center gap-2">
-              <input 
-                id="aiTestInput"
-                type="text" 
-                placeholder="Ask e.g. 'Aaj 22K rate kya hai?'" 
-                class="flex-1 px-3 py-2 bg-canvas rounded-brand-sm border border-card-border text-xs text-charcoal focus:outline-none"
-              >
-              <button type="submit" class="px-3 py-2 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition">
-                Send
+            <div class="flex flex-wrap gap-2">
+              <button id="openImportCsvBtn" type="button"
+                class="px-3.5 py-2 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary flex items-center gap-1.5 transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Import CSV</span>
               </button>
-            </form>
-
+              <button id="openAddContactBtn" type="button"
+                class="px-4 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold flex items-center gap-1.5 shadow-soft transition">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                <span>Add Contact</span>
+              </button>
+            </div>
           </div>
 
-        </div>
-
-      </div>
-
-      <!-- ===================================================================== -->
-      <!-- VIEW 6: WORKFLOWS PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewWorkflows" class="app-view hidden space-y-8">
-        
-        <div class="bg-card p-6 rounded-brand border border-card-border shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-extrabold text-charcoal">Visual Workflow Automation</h2>
-            <p class="text-xs text-muted">Node-based triggers, condition branches, and automatic human staff handoff</p>
-          </div>
-          <button id="addWorkflowBtn" class="px-4 py-2 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition shadow-soft">
-            + New Automation Canvas
-          </button>
-        </div>
-
-        <!-- Automation Toggles for Indian Businesses -->
-        <div class="bg-card rounded-brand border border-card-border p-6 shadow-soft space-y-4">
-          <h3 class="text-sm font-extrabold text-charcoal">Quick Business Automation Switches</h3>
-          
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            
-            <div class="p-3.5 bg-canvas rounded-brand-sm border border-card-border flex items-start justify-between">
-              <div>
-                <p class="font-bold text-charcoal">Order Confirmation</p>
-                <p class="text-[11px] text-muted mt-0.5">Instant WhatsApp bill &amp; link</p>
-              </div>
-              <input type="checkbox" checked class="mt-1 rounded text-slate-accent">
+          <!-- Filter Pills & Search -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-contact-filter="all"
+                class="contact-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-primary text-white">All
+                Contacts</button>
+              <button type="button" data-contact-filter="opted_in"
+                class="contact-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">Opted-in</button>
+              <button type="button" data-contact-filter="needs_human"
+                class="contact-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-canvas text-muted border border-card-border">Needs
+                Human</button>
             </div>
-
-            <div class="p-3.5 bg-canvas rounded-brand-sm border border-card-border flex items-start justify-between">
-              <div>
-                <p class="font-bold text-charcoal">Digital Receipt PDF</p>
-                <p class="text-[11px] text-muted mt-0.5">Send HUID hallmark slip</p>
-              </div>
-              <input type="checkbox" checked class="mt-1 rounded text-slate-accent">
+            <div class="relative sm:w-64">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="contactsSearchInput" type="text" placeholder="Search name, phone, city..."
+                class="w-full pl-8 pr-3 py-1.5 text-xs bg-canvas border border-card-border rounded-lg focus:outline-none focus:border-primary">
             </div>
-
-            <div class="p-3.5 bg-canvas rounded-brand-sm border border-card-border flex items-start justify-between">
-              <div>
-                <p class="font-bold text-charcoal">Payment Udhar Reminder</p>
-                <p class="text-[11px] text-muted mt-0.5">Friendly khata balance reminder</p>
-              </div>
-              <input type="checkbox" checked class="mt-1 rounded text-slate-accent">
-            </div>
-
-            <div class="p-3.5 bg-canvas rounded-brand-sm border border-card-border flex items-start justify-between">
-              <div>
-                <p class="font-bold text-charcoal">Supplier / Karigar PO</p>
-                <p class="text-[11px] text-muted mt-0.5">Notify maker when stock low</p>
-              </div>
-              <input type="checkbox" class="mt-1 rounded text-slate-accent">
-            </div>
-
-          </div>
-        </div>
-
-        <!-- Visual Node Canvas -->
-        <div class="bg-card rounded-brand border border-card-border p-6 shadow-card space-y-6">
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-extrabold text-charcoal">Active Flow: Bridal Enquiry &amp; Escalation</h3>
-            <span class="px-2.5 py-1 rounded-full bg-status-success/20 text-status-success text-xs font-bold">Live Node Graph</span>
           </div>
 
-          <!-- Interactive Node Pipeline Representation -->
-          <div class="p-6 bg-canvas/40 rounded-brand border border-card-border/80 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
-            
-            <!-- Node 1: Trigger -->
-            <div class="p-4 bg-card rounded-brand border-2 border-slate-accent shadow-soft w-full lg:w-56 space-y-1">
-              <span class="px-2 py-0.5 rounded text-[9px] font-extrabold bg-slate-subtle text-slate-accent uppercase">1. Trigger</span>
-              <p class="text-xs font-bold text-charcoal">Customer Sends Keyword</p>
-              <p class="text-[11px] text-muted">Message contains "rate", "catalogue", or "price"</p>
-            </div>
-
-            <i data-lucide="arrow-right" class="w-5 h-5 text-muted hidden lg:block"></i>
-
-            <!-- Node 2: Condition -->
-            <div class="p-4 bg-card rounded-brand border border-card-border shadow-soft w-full lg:w-56 space-y-1">
-              <span class="px-2 py-0.5 rounded text-[9px] font-extrabold bg-canvas text-muted uppercase">2. Condition</span>
-              <p class="text-xs font-bold text-charcoal">Time &amp; Budget Check</p>
-              <p class="text-[11px] text-muted">Is showroom open? (10am - 8:30pm IST)</p>
-            </div>
-
-            <i data-lucide="arrow-right" class="w-5 h-5 text-muted hidden lg:block"></i>
-
-            <!-- Node 3: Action -->
-            <div class="p-4 bg-card rounded-brand border border-card-border shadow-soft w-full lg:w-56 space-y-1">
-              <span class="px-2 py-0.5 rounded text-[9px] font-extrabold bg-status-success/20 text-status-success uppercase">3. Action</span>
-              <p class="text-xs font-bold text-charcoal">Send Dynamic Rate Card</p>
-              <p class="text-[11px] text-muted">Fetch today's 22K/24K rates from DB</p>
-            </div>
-
-            <i data-lucide="arrow-right" class="w-5 h-5 text-muted hidden lg:block"></i>
-
-            <!-- Node 4: Agent Handoff -->
-            <div class="p-4 bg-[#FFFBEB] rounded-brand border-2 border-amber-400 shadow-soft w-full lg:w-60 space-y-1">
-              <span class="px-2 py-0.5 rounded text-[9px] font-extrabold bg-amber-500 text-white uppercase">4. Agent Handoff</span>
-              <p class="text-xs font-bold text-[#92400E]">Escalate to Human Staff</p>
-              <p class="text-[11px] text-[#92400E]/80">If customer negotiates making charges, ring Rajesh</p>
-            </div>
-
-          </div>
-
-        </div>
-
-      </div>
-
-      <!-- ===================================================================== -->
-      <!-- VIEW 7: CONTACTS & SUBSCRIBERS PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewContacts" class="app-view hidden space-y-6">
-        <div class="bg-card p-6 rounded-brand border border-card-border shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-extrabold text-charcoal">Audience &amp; Customer Directory</h2>
-            <p class="text-xs text-muted">Verified WhatsApp opt-ins with purchase history &amp; custom tags</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="importCsvModalBtn" class="px-4 py-2 rounded-brand-sm bg-card border border-card-border text-xs font-bold text-charcoal hover:bg-sidebar transition">
-              Import CSV
-            </button>
-            <button id="addNewContactBtn" class="px-4 py-2 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold hover:bg-slate-hover transition shadow-soft">
-              + Add Contact
-            </button>
-          </div>
-        </div>
-
-        <div class="bg-card rounded-brand border border-card-border shadow-soft overflow-hidden">
+          <!-- Contacts Table -->
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-sidebar/50 border-b border-card-border text-muted uppercase font-bold">
-                <tr>
-                  <th class="py-3 px-4">Customer Name</th>
-                  <th class="py-3 px-4">WhatsApp Phone</th>
-                  <th class="py-3 px-4">City</th>
-                  <th class="py-3 px-4">Tags</th>
-                  <th class="py-3 px-4">Assigned To</th>
-                  <th class="py-3 px-4">Status</th>
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-card-border text-muted uppercase text-[10px]">
+                  <th class="py-2.5 pr-3">Customer</th>
+                  <th class="py-2.5 px-3">WhatsApp Phone</th>
+                  <th class="py-2.5 px-3">24h Window</th>
+                  <th class="py-2.5 px-3">Opted-in</th>
+                  <th class="py-2.5 px-3">Tags</th>
+                  <th class="py-2.5 px-3">AI Mode</th>
+                  <th class="py-2.5 pl-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody id="contactsTableTbody" class="divide-y divide-card-border">
-                <!-- Rendered dynamically by app.js -->
+              <tbody id="contactsTableBody" class="divide-y divide-card-border">
+                <tr>
+                  <td colspan="7" class="py-6 text-center text-muted">Loading contacts...</td>
+                </tr>
               </tbody>
             </table>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- ===================================================================== -->
-      <!-- VIEW 8: TEAM & SETTINGS PAGE -->
-      <!-- ===================================================================== -->
-      <div id="viewSettings" class="app-view hidden space-y-8">
-        
-        <div class="bg-card p-6 rounded-brand border border-card-border shadow-soft">
-          <h2 class="text-xl font-extrabold text-charcoal">Workspace Settings &amp; Meta WABA Credentials</h2>
-          <p class="text-xs text-muted">Credentials and webhooks scoped to this tenant with Row Level Security</p>
+      <!-- =================================================================== -->
+      <!-- VIEW 7: SETTINGS (Shop Profile, WhatsApp Status & AI Fallback)      -->
+      <!-- =================================================================== -->
+      <section id="viewSettings" class="view-panel space-y-5">
+        <!-- Demo Restriction Notice -->
+        <div id="settingsDemoLockBanner"
+          class="hidden rounded-brand border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-100">
+          <i data-lucide="lock" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <div>
+            <p class="font-bold">Demo Account Restrictions Active</p>
+            <p>Email, password, shop identity, WhatsApp credentials, and workspace deletion cannot be modified in Demo
+              Mode. You can freely edit Shop Memory, Daily Rates, and test AI responses.</p>
+          </div>
         </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          <!-- Meta Credentials (8 cols) -->
-          <div class="lg:col-span-8 bg-card rounded-brand border border-card-border p-6 shadow-card space-y-5">
-            <h3 class="text-sm font-extrabold text-charcoal">Official Meta WhatsApp Business Account (WABA)</h3>
-            
-            <div class="space-y-4 text-xs">
+          <!-- Shop Profile & Timings -->
+          <form id="settingsProfileForm"
+            class="lg:col-span-7 bg-card border border-card-border rounded-brand p-5 shadow-card space-y-4">
+            <div class="flex items-center justify-between gap-2">
               <div>
-                <label class="block text-muted font-bold mb-1">WhatsApp Business Account (WABA ID)</label>
-                <input id="settingsWabaId" type="text" readonly value="WABA-IND-88492019-SJ (Read-only)" class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border font-mono text-charcoal">
+                <h2 class="text-base font-bold text-charcoal">Shop Profile &amp; Policies</h2>
+                <p class="text-xs text-muted">Synced automatically into your Shop Memory prompt.</p>
               </div>
+              <button id="settingsReopenOnboardingBtn" type="button"
+                class="px-3 py-1.5 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-primary hover:border-primary transition">
+                Re-open Onboarding Wizard
+              </button>
+            </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label class="block text-muted font-bold mb-1">Phone Number ID (Cloud API)</label>
-                <input id="settingsPhoneId" type="text" readonly value="PNID-919820154321-PROD (Read-only)" class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border font-mono text-charcoal">
+                <label class="block font-semibold text-charcoal mb-1">Shop Name</label>
+                <input id="setShopName" type="text" required
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
               </div>
-
               <div>
-                <label class="block text-muted font-bold mb-1">Webhook Endpoint URL</label>
-                <div class="flex items-center gap-2">
-                  <input type="text" readonly value="https://api.chirpdesk.in/v1/webhooks/meta-cloud-events" class="flex-1 p-2.5 bg-canvas rounded-brand-sm border border-card-border font-mono text-charcoal">
-                  <button id="copyWebhookBtn" class="px-3.5 py-2.5 rounded-brand-sm bg-card border border-card-border text-charcoal font-bold hover:bg-sidebar">
-                    Copy
-                  </button>
+                <label class="block font-semibold text-charcoal mb-1">Category</label>
+                <select id="setShopCategory"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                  <option value="Jewellery">Jewellery &amp; Bullion</option>
+                  <option value="Kirana">Kirana / Grocery</option>
+                  <option value="Salon">Salon &amp; Spa</option>
+                  <option value="Clinic">Clinic &amp; Pharmacy</option>
+                  <option value="Restaurant">Restaurant / Cafe</option>
+                  <option value="Clothing">Clothing &amp; Boutique</option>
+                  <option value="Electronics">Electronics &amp; Repair</option>
+                  <option value="Retail">General Shop / Retail</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Owner / Contact Name</label>
+                <input id="setOwnerName" type="text"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Shop Phone Number</label>
+                <input id="setShopPhone" type="text"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">City</label>
+                <input id="setShopCity" type="text"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Google Maps Link</label>
+                <input id="setMapsLink" type="url" placeholder="https://maps.google.com/..."
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+            </div>
+
+            <div class="text-xs">
+              <label class="block font-semibold text-charcoal mb-1">Full Shop Address</label>
+              <input id="setShopAddress" type="text"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Timings Summary</label>
+                <input id="setTimingsSummary" type="text" placeholder="Mon–Sat 10 AM – 8:30 PM, Sun Closed"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Payment Methods</label>
+                <input id="setPaymentMethods" type="text" placeholder="Cash, UPI (GPay/PhonePe), Cards"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Delivery / Pickup Policy</label>
+                <input id="setDeliveryPolicy" type="text" placeholder="Free home delivery within 5 km"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+              <div>
+                <label class="block font-semibold text-charcoal mb-1">Return / Exchange Policy</label>
+                <input id="setReturnPolicy" type="text" placeholder="7-day exchange with original bill"
+                  class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+              </div>
+            </div>
+
+            <button type="submit"
+              class="px-5 py-2.5 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-soft transition">
+              Save Shop Profile
+            </button>
+          </form>
+
+          <!-- Right Column: WhatsApp Cloud API Connection & AI Controls -->
+          <div class="lg:col-span-5 space-y-5">
+
+            <!-- WhatsApp Connection Status -->
+            <form id="settingsWhatsappForm"
+              class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-charcoal">WhatsApp Cloud API</h3>
+                <span id="settingsWaBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full">Checking</span>
+              </div>
+              <p class="text-xs text-muted">
+                Backend tokens stay safely inside <code class="font-mono">backend/.env</code>. Connect your Meta Phone
+                Number ID below.
+              </p>
+
+              <div class="text-xs space-y-2.5">
+                <div>
+                  <label class="block font-semibold text-charcoal mb-1">Meta Phone Number ID</label>
+                  <input id="setPhoneNumberId" type="text" placeholder="e.g., 1417682991437086"
+                    class="w-full px-3 py-2 font-mono text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                </div>
+                <div>
+                  <label class="block font-semibold text-charcoal mb-1">WhatsApp Business Account ID (WABA)</label>
+                  <input id="setWabaId" type="text" placeholder="Optional WABA ID"
+                    class="w-full px-3 py-2 font-mono text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
                 </div>
               </div>
 
-              <div>
-                <label class="block text-muted font-bold mb-1">API Key (Front-End Placeholder)</label>
-                <input type="text" readonly value="cd_live_pk_8f94a82c9e104b928f (Scoped public token)" class="w-full p-2.5 bg-canvas rounded-brand-sm border border-card-border font-mono text-charcoal">
+              <div class="p-3 rounded-brand-sm bg-canvas border border-card-border text-[11px] text-muted space-y-1">
+                <p class="font-semibold text-charcoal">Webhook Setup Checklist:</p>
+                <p>1. Callback URL: <code id="settingsWebhookUrl"
+                    class="font-mono text-charcoal">http://127.0.0.1:8000/webhook</code></p>
+                <p>2. Verify Token: value of <code class="font-mono">META_VERIFY_TOKEN</code> in <code
+                    class="font-mono">backend/.env</code></p>
+                <p>3. Subscribe to webhook field: <code class="font-mono">messages</code></p>
               </div>
-            </div>
+
+              <button id="settingsWhatsappSubmitBtn" type="submit"
+                class="w-full py-2 rounded-brand-sm bg-canvas border border-card-border text-xs font-semibold text-charcoal hover:border-primary transition disabled:opacity-50">
+                Save WhatsApp IDs
+              </button>
+            </form>
+
+            <!-- AI Behavior & Fallback Settings -->
+            <form id="settingsAiForm" class="bg-card border border-card-border rounded-brand p-5 shadow-card space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-charcoal">AI Reply Controls</h3>
+                <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input id="setAiEnabled" type="checkbox" class="rounded border-card-border text-primary">
+                  <span>AI Enabled</span>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-charcoal mb-1">Default Language</label>
+                  <select id="setAiLanguage"
+                    class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                    <option value="Hinglish">Hinglish</option>
+                    <option value="English">English</option>
+                    <option value="Hindi">Hindi</option>
+                    <option value="Marathi">Marathi</option>
+                    <option value="Gujarati">Gujarati</option>
+                    <option value="Tamil">Tamil</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-charcoal mb-1">Reply Tone</label>
+                  <select id="setAiTone"
+                    class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                    <option value="friendly">Friendly &amp; Helpful</option>
+                    <option value="formal">Formal &amp; Concise</option>
+                    <option value="warm">Warm &amp; Respectful (Ji)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="text-xs">
+                <label class="block font-semibold text-charcoal mb-1">Fallback Message When AI Doesn't Know</label>
+                <textarea id="setAiFallbackMsg" rows="3"
+                  class="w-full p-2.5 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary"></textarea>
+                <p class="text-[10px] text-muted mt-1">Also automatically flags the customer as Needs Human.</p>
+              </div>
+
+              <button type="submit"
+                class="w-full py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-soft transition">
+                Save AI Controls
+              </button>
+            </form>
           </div>
-
-          <!-- Business Details (4 cols) -->
-          <div class="lg:col-span-4 bg-card rounded-brand border border-card-border p-6 shadow-card space-y-4 text-xs">
-            <h3 class="text-sm font-extrabold text-charcoal">Business Profile (GST)</h3>
-            
-            <div class="space-y-2">
-              <p class="text-muted">Legal Name:</p>
-              <p id="settingsLegalName" class="font-bold text-charcoal">M/s Sharma Jewellers &amp; Sons Pvt. Ltd.</p>
-            </div>
-
-            <div class="space-y-2">
-              <p class="text-muted">GSTIN:</p>
-              <p id="settingsGstin" class="font-bold text-charcoal font-mono">08AABCS1429B1Z8</p>
-            </div>
-
-            <div class="space-y-2">
-              <p class="text-muted">Registered Address:</p>
-              <p id="settingsCity" class="text-charcoal">Johari Bazar, MI Road, Jaipur, Rajasthan</p>
-            </div>
-
-            <div class="pt-3 border-t border-card-border">
-              <p class="text-[11px] text-muted">All invoices billed with 18% GST input tax credit in INR.</p>
-            </div>
-          </div>
-
         </div>
-
-      </div>
+      </section>
 
     </main>
-
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- INTERACTIVE TOUR SPOTLIGHT MODAL -->
-  <!-- ========================================================================= -->
-  <div id="tourModal" class="fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-xs hidden flex items-center justify-center p-4">
-    <div class="bg-card rounded-brand border border-card-border shadow-float max-w-lg w-full p-6 space-y-4">
-      <div class="flex items-center justify-between border-b border-card-border pb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="compass" class="w-5 h-5 text-slate-accent"></i>
-          <span id="tourStepTitle" class="text-sm font-bold text-charcoal">Guided Tour: Overview (Step 1 of 4)</span>
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: 4-STEP SELF-SERVE SHOP ONBOARDING WIZARD                       -->
+  <!-- ======================================================================= -->
+  <div id="onboardingModal"
+    class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 overflow-y-auto">
+    <div
+      class="bg-card border border-card-border rounded-brand-lg shadow-float w-full max-w-2xl overflow-hidden my-auto">
+      <div class="px-6 py-4 border-b border-card-border flex items-center justify-between">
+        <div>
+          <span id="obStepPill" class="text-[11px] font-bold uppercase tracking-wider text-primary">Step 1 of 4</span>
+          <h2 id="obStepTitle" class="text-lg font-bold text-charcoal">Tell us about your shop</h2>
         </div>
-        <button id="closeTourModalBtn" class="text-muted hover:text-charcoal">
+        <button id="obCloseBtn" type="button" class="text-xs text-muted hover:text-charcoal px-2 py-1">Skip for
+          now</button>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-1.5 bg-canvas">
+        <div id="obProgressBar" class="h-full bg-primary transition-all duration-300" style="width: 25%;"></div>
+      </div>
+
+      <div class="p-6 max-h-[70vh] overflow-y-auto space-y-4">
+        <!-- STEP 1: Shop Basics -->
+        <div id="obStep1" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Shop / Business Name *</label>
+              <input id="obShopName" type="text" required placeholder="e.g., Laxmi Jewellers"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Category *</label>
+              <select id="obCategory"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+                <option value="Jewellery">Jewellery &amp; Bullion</option>
+                <option value="Kirana">Kirana / Grocery</option>
+                <option value="Salon">Salon &amp; Spa</option>
+                <option value="Clinic">Clinic &amp; Pharmacy</option>
+                <option value="Restaurant">Restaurant / Cafe</option>
+                <option value="Clothing">Clothing &amp; Boutique</option>
+                <option value="Electronics">Electronics &amp; Repair</option>
+                <option value="Retail">Other Shop / Retail</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Owner Name</label>
+              <input id="obOwnerName" type="text" placeholder="Your name"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Phone / WhatsApp Number</label>
+              <input id="obPhone" type="text" placeholder="9198XXXXXXXX"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">City</label>
+              <input id="obCity" type="text" placeholder="e.g., Jaipur, Pune, Surat"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Google Maps Link (Optional)</label>
+              <input id="obMapsLink" type="url" placeholder="https://maps.google.com/..."
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Shop Address</label>
+            <input id="obAddress" type="text" placeholder="Full street address & landmark"
+              class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+          </div>
+        </div>
+
+        <!-- STEP 2: Timings & Policies -->
+        <div id="obStep2" class="hidden space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-charcoal">Opening Timings</label>
+            <button id="obSameEveryDayBtn" type="button" class="text-[11px] font-semibold text-primary hover:underline">
+              Use standard 10 AM – 8:30 PM Mon–Sat
+            </button>
+          </div>
+          <input id="obTimingsSummary" type="text" placeholder="e.g., Mon–Sat 10:00 AM – 8:30 PM, Sun Closed"
+            class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Delivery / Pickup Policy</label>
+              <input id="obDelivery" type="text" placeholder="e.g., Free local delivery within 5 km"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">Return / Exchange Policy</label>
+              <input id="obReturns" type="text" placeholder="e.g., 7-day exchange with bill"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-charcoal mb-1">Payment Methods Accepted</label>
+              <input id="obPayments" type="text" placeholder="e.g., Cash, UPI (GPay / PhonePe), Debit & Credit Card"
+                class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: What You Sell (Products/Services + Optional Jeweller Preset) -->
+        <div id="obStep3" class="hidden space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-muted">Add 1–5 top products or services with prices so AI answers accurately.</p>
+            <button id="obAddProductRowBtn" type="button"
+              class="px-2.5 py-1 rounded-lg bg-primary-light text-primary-deep font-semibold border border-primary-border">
+              + Add Row
+            </button>
+          </div>
+          <div id="obProductRows" class="space-y-2.5"></div>
+          <p class="text-[11px] text-muted">Tip: You can add more or paste a whole catalog later under Shop Memory.</p>
+        </div>
+
+        <!-- STEP 4: FAQs, Language, Tone & Fallback -->
+        <div id="obStep4" class="hidden space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">AI Language</label>
+              <select id="obLanguage" class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+                <option value="Hinglish">Hinglish</option>
+                <option value="English">English</option>
+                <option value="Hindi">Hindi</option>
+                <option value="Marathi">Marathi</option>
+                <option value="Gujarati">Gujarati</option>
+                <option value="Tamil">Tamil</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-charcoal mb-1">AI Tone</label>
+              <select id="obTone" class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+                <option value="friendly">Friendly &amp; Helpful</option>
+                <option value="formal">Formal</option>
+                <option value="warm">Warm &amp; Respectful</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block font-bold text-charcoal">Common Customer FAQ (Optional)</label>
+            <input id="obFaqQ1" type="text" placeholder="Question (e.g., Is BIS hallmark certified?)"
+              class="w-full px-3 py-1.5 bg-canvas border border-card-border rounded-lg">
+            <input id="obFaqA1" type="text"
+              placeholder="Exact Answer (e.g., Yes, all 22K & 18K jewellery is BIS 916 HUID hallmarked.)"
+              class="w-full px-3 py-1.5 bg-canvas border border-card-border rounded-lg">
+          </div>
+
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Fallback Reply When AI Doesn't Know</label>
+            <textarea id="obFallbackMsg" rows="2"
+              class="w-full p-2.5 bg-canvas border border-card-border rounded-brand-sm">Namaste! Iske baare mein main apne owner se check karke abhi batata hoon.</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-canvas border-t border-card-border flex items-center justify-between">
+        <button id="obBackBtn" type="button"
+          class="hidden px-4 py-2 rounded-brand-sm bg-card border border-card-border text-xs font-semibold text-charcoal">
+          Back
+        </button>
+        <div class="ml-auto flex gap-2">
+          <button id="obNextBtn" type="button"
+            class="px-5 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-soft transition">
+            Save &amp; Continue
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: ADD / EDIT SHOP MEMORY ITEM                                    -->
+  <!-- ======================================================================= -->
+  <div id="memoryItemModal"
+    class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <form id="memoryItemForm"
+      class="bg-card border border-card-border rounded-brand shadow-float w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="memoryModalTitle" class="text-base font-bold text-charcoal">Add Shop Memory Item</h3>
+        <button type="button" data-close-modal="memoryItemModal" class="text-muted hover:text-charcoal">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-
-      <div id="tourStepContent" class="text-xs text-charcoal/90 leading-relaxed space-y-2">
-        <p><strong>Welcome to Chirpdesk!</strong> This dashboard lets you oversee message queues, 30-day delivery rates, and automated morning bullion &amp; grocery rate alerts.</p>
-        <p>Use the workspace switcher in the top bar to toggle between <strong>Sharma Jewellers</strong> and <strong>Gupta General Store</strong>.</p>
+      <input type="hidden" id="memEditId">
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Type</label>
+          <select id="memItemType" class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+            <option value="product">Product / Service</option>
+            <option value="faq">FAQ</option>
+            <option value="policy">Policy</option>
+            <option value="note">Shop Note</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Title *</label>
+          <input id="memItemTitle" type="text" required placeholder="e.g., 22K Gold Necklace Making Charges"
+            class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+        </div>
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Details / Answer *</label>
+          <textarea id="memItemContent" rows="4" required placeholder="Write clear factual details..."
+            class="w-full p-3 bg-canvas border border-card-border rounded-brand-sm"></textarea>
+        </div>
       </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="memoryItemModal"
+          class="px-4 py-2 rounded-brand-sm border border-card-border text-xs font-semibold">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-brand-sm bg-primary text-white text-xs font-semibold">Save
+          Item</button>
+      </div>
+    </form>
+  </div>
 
-      <div class="flex items-center justify-between pt-3 border-t border-card-border">
-        <button id="tourPrevBtn" class="px-3 py-1.5 rounded-brand-sm bg-canvas border border-card-border text-xs font-bold text-charcoal">
-          Previous
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: PREVIEW WHAT AI KNOWS                                          -->
+  <!-- ======================================================================= -->
+  <div id="promptPreviewModal"
+    class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-card border border-card-border rounded-brand shadow-float w-full max-w-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-charcoal">Exact Prompt Grounding Your AI</h3>
+          <p id="promptPreviewStats" class="text-xs text-muted">Loading character budget...</p>
+        </div>
+        <button type="button" data-close-modal="promptPreviewModal" class="text-muted hover:text-charcoal">
+          <i data-lucide="x" class="w-4 h-4"></i>
         </button>
-        <button id="tourNextBtn" class="px-4 py-1.5 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold">
-          Next Step
+      </div>
+      <pre id="promptPreviewBody"
+        class="p-3 bg-canvas border border-card-border rounded-brand-sm font-mono text-[11px] max-h-[60vh] overflow-y-auto whitespace-pre-wrap text-charcoal"></pre>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: ADD CONTACT                                                    -->
+  <!-- ======================================================================= -->
+  <div id="addContactModal"
+    class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <form id="addContactForm"
+      class="bg-card border border-card-border rounded-brand shadow-float w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-charcoal">Add Customer Contact</h3>
+        <button type="button" data-close-modal="addContactModal" class="text-muted hover:text-charcoal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Full Name *</label>
+          <input id="newContactName" type="text" required placeholder="e.g., Priya Sharma"
+            class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+        </div>
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">WhatsApp Phone (with country code) *</label>
+          <input id="newContactPhone" type="text" required placeholder="919820123456"
+            class="w-full px-3 py-2 font-mono bg-canvas border border-card-border rounded-brand-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">City</label>
+            <input id="newContactCity" type="text" placeholder="Mumbai"
+              class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Tags (comma separated)</label>
+            <input id="newContactTags" type="text" placeholder="VIP Client, Retail"
+              class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input id="newContactOptedIn" type="checkbox" checked class="rounded border-card-border text-primary">
+          <span>Opted-in to receive shop updates</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="addContactModal"
+          class="px-4 py-2 rounded-brand-sm border border-card-border text-xs font-semibold">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-brand-sm bg-primary text-white text-xs font-semibold">Save
+          Contact</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 5: IMPORT CSV CONTACTS                                            -->
+  <!-- ======================================================================= -->
+  <div id="importCsvModal"
+    class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-card border border-card-border rounded-brand shadow-float w-full max-w-lg p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-charcoal">Import Contacts from CSV</h3>
+        <button type="button" data-close-modal="importCsvModal" class="text-muted hover:text-charcoal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <p class="text-muted">Upload a <code class="font-mono">.csv</code> file with columns:
+          <code class="font-mono font-semibold text-charcoal">name,phone,city,tags</code>
+        </p>
+        <input id="csvFileInput" type="file" accept=".csv,text/csv"
+          class="w-full text-xs bg-canvas border border-card-border rounded-brand-sm p-2">
+        <div id="csvPreviewBox"
+          class="hidden max-h-44 overflow-y-auto p-3 rounded-brand-sm bg-canvas border border-card-border space-y-1">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="importCsvModal"
+          class="px-4 py-2 rounded-brand-sm border border-card-border text-xs font-semibold">Cancel</button>
+        <button id="confirmCsvImportBtn" type="button" disabled
+          class="px-4 py-2 rounded-brand-sm bg-primary text-white text-xs font-semibold disabled:opacity-50">
+          Import Parsed Rows
         </button>
       </div>
     </div>
   </div>
 
-  <!-- ========================================================================= -->
-  <!-- DEVELOPER API / SUPABASE STATUS MODAL -->
-  <!-- ========================================================================= -->
-  <div id="devModal" class="fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-xs hidden flex items-center justify-center p-4">
-    <div class="bg-card rounded-brand border border-card-border shadow-float max-w-lg w-full p-6 space-y-4">
-      <div class="flex items-center justify-between border-b border-card-border pb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="database" class="w-5 h-5 text-slate-accent"></i>
-          <span class="text-sm font-bold text-charcoal">Chirpdesk Data Layer &amp; Supabase Status</span>
-        </div>
-        <button id="closeDevModalBtn" class="text-muted hover:text-charcoal">
+  <!-- ======================================================================= -->
+  <!-- MODAL 6: ADD / EDIT DAILY RATE                                          -->
+  <!-- ======================================================================= -->
+  <div id="addRateModal"
+    class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <form id="addRateForm"
+      class="bg-card border border-card-border rounded-brand shadow-float w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="rateModalTitle" class="text-base font-bold text-charcoal">Add Daily Rate Item</h3>
+        <button type="button" data-close-modal="addRateModal" class="text-muted hover:text-charcoal">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-
-      <div class="text-xs space-y-3">
-        <div class="p-3 bg-canvas rounded-brand-sm border border-card-border space-y-1">
-          <p class="font-bold text-charcoal">Active Mode:</p>
-          <p id="devModeStatus" class="text-status-success font-semibold">Standalone Mock / Offline Mode with LocalStorage Persistence</p>
+      <input type="hidden" id="editRateId">
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-charcoal mb-1">Item / Commodity Name *</label>
+          <input id="rateCommodityName" type="text" required placeholder="e.g., 22K Gold (916 Hallmark)"
+            class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
         </div>
-
-        <div class="space-y-1">
-          <p class="font-bold text-charcoal">Connecting Real Supabase:</p>
-          <p class="text-muted leading-snug">
-            Open <code class="bg-canvas px-1 rounded">supabase.js</code> and update <code class="bg-canvas px-1 rounded">SUPABASE_CONFIG</code> with your Supabase Project URL and Public Anon Key. Execute <code class="bg-canvas px-1 rounded">supabase-schema.sql</code> in the Supabase SQL Editor.
-          </p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Unit</label>
+            <input id="rateUnit" type="text" value="10g" placeholder="10g / 1 Kg / Piece"
+              class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Rate (₹) *</label>
+            <input id="rateValue" type="number" step="0.01" required placeholder="72500"
+              class="w-full px-3 py-2 font-mono bg-canvas border border-card-border rounded-brand-sm">
+          </div>
         </div>
-
-        <div class="p-3 bg-sidebar rounded-brand-sm border border-card-border font-mono text-[11px] text-muted space-y-1">
-          <p>Tenant Scoping: workspace_id = <span id="devWorkspaceId">ws-sharma-jewellers</span></p>
-          <p>Row Level Security: Enabled</p>
-          <p>Realtime Events: Active</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Trend</label>
+            <select id="rateTrend" class="w-full px-3 py-2 bg-canvas border border-card-border rounded-brand-sm">
+              <option value="flat">Flat / Unchanged</option>
+              <option value="up">Up (▲)</option>
+              <option value="down">Down (▼)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-charcoal mb-1">Change Amount (₹)</label>
+            <input id="rateChangeAmount" type="number" step="0.01" value="0" placeholder="e.g. 250"
+              class="w-full px-3 py-2 font-mono bg-canvas border border-card-border rounded-brand-sm">
+          </div>
         </div>
       </div>
-
-      <div class="text-right pt-2 border-t border-card-border">
-        <button id="devModalOkBtn" class="px-4 py-1.5 rounded-brand-sm bg-slate-accent text-offwhite text-xs font-bold">
-          Close
-        </button>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="addRateModal"
+          class="px-4 py-2 rounded-brand-sm border border-card-border text-xs font-semibold">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-brand-sm bg-primary text-white text-xs font-semibold">Save
+          Rate</button>
       </div>
-    </div>
+    </form>
   </div>
 
-  <!-- Scripts -->
-  <script src="mock-data.js"></script>
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
+
+  <!-- Application Scripts -->
   <script src="supabase.js"></script>
   <script src="app.js"></script>
 </body>
-</html>
 
+</html>

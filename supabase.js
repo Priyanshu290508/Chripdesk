@@ -1,8 +1,12 @@
 /**
- * Chirpdesk Supabase Data Layer
- * Connected to live Supabase project: https://unmbmkrcbcktuxxfqyxj.supabase.co
- * All queries are strictly scoped by workspace_id with Row Level Security (RLS).
- * No secret management tokens or database passwords are stored in client code.
+ * Chirpdesk Auth, FastAPI Client & Supabase Realtime Service
+ * --------------------------------------------------------------------------
+ * Security boundary:
+ *  - Frontend ONLY holds SUPABASE_CONFIG.url + anonKey (public client credentials).
+ *  - META_ACCESS_TOKEN, SUPABASE_SERVICE_ROLE_KEY, and GEMINI_API_KEY NEVER live here.
+ *  - Every authenticated request carries the logged-in user's Supabase JWT
+ *    (`Authorization: Bearer <access_token>`) to FastAPI (`BACKEND_URL`),
+ *    where ownership and tenant isolation are enforced server-side.
  */
 
 const SUPABASE_CONFIG = {
@@ -11,501 +15,489 @@ const SUPABASE_CONFIG = {
   publishableKey: "sb_publishable_NPh7cqV3IKUoWvoEF5ZRDw_NUAi1DIQ"
 };
 
-class ChirpdeskDataService {
+function resolveBackendUrl() {
+  if (typeof window === "undefined") return "http://127.0.0.1:8000";
+  if (window.CHIRPDESK_API_BASE) return String(window.CHIRPDESK_API_BASE).replace(/\/+$/, "");
+
+  const metaTag = document.querySelector('meta[name="chirpdesk-api-base"]');
+  if (metaTag && metaTag.content && metaTag.content.trim()) {
+    return metaTag.content.trim().replace(/\/+$/, "");
+  }
+
+  const host = window.location.hostname;
+  if (!host || host === "localhost" || host === "127.0.0.1") {
+    // Prefer 127.0.0.1 to avoid the Windows IPv6 ::1 2s timeout when uvicorn binds IPv4
+    return "http://127.0.0.1:8000";
+  }
+  return window.location.origin;
+}
+
+class ChirpdeskService {
   constructor() {
-    this.isSupabaseConfigured = Boolean(
-      SUPABASE_CONFIG.url &&
-      !SUPABASE_CONFIG.url.includes("your-project") &&
-      SUPABASE_CONFIG.anonKey &&
-      !SUPABASE_CONFIG.anonKey.includes("placeholder")
-    );
-
-    this.currentWorkspaceId = localStorage.getItem("chirpdesk_active_workspace") || "ws-sharma-jewellers";
+    this.backendUrl = resolveBackendUrl();
+    this.supabaseUrl = SUPABASE_CONFIG.url;
+    this.anonKey = SUPABASE_CONFIG.anonKey;
     this.listeners = new Map();
-    this._initLocalStore();
+    this.realtimeChannel = null;
+    this.activeRealtimeWorkspaceId = null;
 
-    if (this.isSupabaseConfigured && window.supabase) {
-      console.info("[Chirpdesk] Connected to live Supabase project: unmbmkrcbcktuxxfqyxj");
+    this.client = null;
+    if (typeof window !== "undefined" && window.supabase && typeof window.supabase.createClient === "function") {
       try {
-        this.client = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-        this._setupRealtime();
-      } catch (err) {
-        console.warn("[Chirpdesk] Supabase client init warning, using hybrid cache:", err);
-        this.client = null;
-      }
-    } else {
-      console.info("[Chirpdesk] Running in fallback mock mode.");
-      this.client = null;
-    }
-  }
-
-  _initLocalStore() {
-    const cached = localStorage.getItem("chirpdesk_local_store");
-    if (cached) {
-      try {
-        this.store = JSON.parse(cached);
-      } catch (e) {
-        this.store = window.CHIRPDESK_MOCK_DATA;
-      }
-    } else {
-      this.store = window.CHIRPDESK_MOCK_DATA;
-    }
-  }
-
-  _saveLocalStore() {
-    try {
-      localStorage.setItem("chirpdesk_local_store", JSON.stringify(this.store));
-    } catch (e) {
-      console.warn("Could not persist local store to localStorage", e);
-    }
-  }
-
-  _setupRealtime() {
-    if (!this.client) return;
-    try {
-      this.client
-        .channel('public:live-updates')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, payload => {
-          this._emit('new_message', payload.new);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'rate_alerts' }, payload => {
-          this._emit('rate_updated', payload.new);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, payload => {
-          this._emit('contact_status_changed', payload.new);
-        })
-        .subscribe();
-    } catch (e) {
-      console.warn("Realtime subscription note:", e);
-    }
-  }
-
-  getActiveWorkspaceId() {
-    return this.currentWorkspaceId;
-  }
-
-  setWorkspace(workspaceId) {
-    this.currentWorkspaceId = workspaceId;
-    localStorage.setItem("chirpdesk_active_workspace", workspaceId);
-    this._emit("workspace_changed", this.getWorkspace(workspaceId));
-    return this.getWorkspace(workspaceId);
-  }
-
-  getWorkspaces() {
-    return this.store.workspaces;
-  }
-
-  getWorkspace(workspaceId = this.currentWorkspaceId) {
-    return this.store.workspaces.find(w => w.id === workspaceId) || this.store.workspaces[0];
-  }
-
-  async getKpi(workspaceId = this.currentWorkspaceId) {
-    if (this.client) {
-      try {
-        const { data, error } = await this.client
-          .from("workspace_kpis")
-          .select("*")
-          .eq("workspace_id", workspaceId)
-          .maybeSingle();
-        if (!error && data) {
-          return {
-            queued: data.queued,
-            sent: data.sent,
-            delivered: data.delivered,
-            read: data.read,
-            failed: data.failed,
-            deliveredRate: data.delivered_rate,
-            readRate: data.read_rate,
-            repliedRate: data.replied_rate,
-            failedRate: data.failed_rate,
-            aiResolutionRate: data.ai_resolution_rate,
-            needsHumanCount: data.needs_human_count
-          };
-        }
-      } catch (err) {
-        console.warn("Falling back to local KPI cache:", err);
-      }
-    }
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.kpi;
-  }
-
-  async getChartData(workspaceId = this.currentWorkspaceId) {
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.chartData;
-  }
-
-  async getQueueHealth(workspaceId = this.currentWorkspaceId) {
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.queueHealth;
-  }
-
-  async getRateAlerts(workspaceId = this.currentWorkspaceId) {
-    if (this.client) {
-      try {
-        const { data, error } = await this.client
-          .from("rate_alerts")
-          .select("*")
-          .eq("workspace_id", workspaceId)
-          .order("id", { ascending: true });
-        if (!error && data && data.length > 0) {
-          const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-          return {
-            nextScheduledTime: store.rateAlerts.nextScheduledTime,
-            frequency: store.rateAlerts.frequency,
-            recipientCount: store.rateAlerts.recipientCount,
-            items: data,
-            logs: store.rateAlerts.logs
-          };
-        }
-      } catch (err) {
-        console.warn("Falling back to local rate alerts cache:", err);
-      }
-    }
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.rateAlerts;
-  }
-
-  async updateRateAlertItem(itemId, newRate, workspaceId = this.currentWorkspaceId) {
-    // 1. Update in Supabase
-    if (this.client) {
-      try {
-        await this.client
-          .from("rate_alerts")
-          .update({ rate: newRate, updated_at: new Date().toISOString() })
-          .eq("id", itemId)
-          .eq("workspace_id", workspaceId);
-      } catch (err) {
-        console.warn("Supabase update error:", err);
-      }
-    }
-
-    // 2. Update local store
-    const store = this.store.storeData[workspaceId];
-    if (store && store.rateAlerts && store.rateAlerts.items) {
-      const item = store.rateAlerts.items.find(i => i.id === itemId);
-      if (item) item.rate = newRate;
-      this._saveLocalStore();
-    }
-
-    this._emit("rate_updated", { itemId, newRate, workspaceId });
-    return true;
-  }
-
-  async getContacts(filter = "all", workspaceId = this.currentWorkspaceId) {
-    if (this.client) {
-      try {
-        let query = this.client
-          .from("contacts")
-          .select("*")
-          .eq("workspace_id", workspaceId);
-
-        if (filter === "needs_human") {
-          query = query.eq("status", "needs_human");
-        } else if (filter === "unassigned") {
-          query = query.is("assigned_to", null);
-        } else if (filter === "mine") {
-          query = query.neq("assigned_to", "AI Assistant");
-        }
-
-        const { data, error } = await query;
-        if (!error && data && data.length > 0) {
-          return data.map(c => ({
-            id: c.id,
-            name: c.name,
-            phone: c.phone,
-            city: c.city,
-            tags: c.tags || [],
-            assignedTo: c.assigned_to,
-            status: c.status,
-            unreadCount: c.unread_count || 0,
-            lastActive: c.last_active || 'Just now',
-            notes: c.notes
-          }));
-        }
-      } catch (err) {
-        console.warn("Falling back to local contacts cache:", err);
-      }
-    }
-
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    let list = store.contacts || [];
-
-    if (filter === "needs_human") {
-      return list.filter(c => c.status === "needs_human");
-    } else if (filter === "unassigned") {
-      return list.filter(c => !c.assignedTo || c.assignedTo === "Unassigned");
-    } else if (filter === "mine") {
-      return list.filter(c => c.assignedTo && c.assignedTo !== "AI Assistant");
-    }
-    return list;
-  }
-
-  async getMessages(contactId, workspaceId = this.currentWorkspaceId) {
-    if (this.client) {
-      try {
-        const { data, error } = await this.client
-          .from("messages")
-          .select("*")
-          .eq("workspace_id", workspaceId)
-          .eq("contact_id", contactId)
-          .order("created_at", { ascending: true });
-        if (!error && data && data.length > 0) {
-          return data.map(m => ({
-            id: m.id,
-            sender: m.sender,
-            text: m.text,
-            time: m.time || '10:00 AM',
-            day: m.day || 'Today',
-            status: m.status || 'delivered',
-            type: m.sender === 'system' ? 'system_event' : 'chat'
-          }));
-        }
-      } catch (err) {
-        console.warn("Falling back to local messages cache:", err);
-      }
-    }
-
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return (store.messages && store.messages[contactId]) || [];
-  }
-
-  async sendMessage(contactId, text, sender = "agent", workspaceId = this.currentWorkspaceId) {
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const msgId = "m-" + Date.now();
-
-    const newMsg = {
-      id: msgId,
-      sender,
-      text,
-      time: timeStr,
-      day: "Today",
-      status: "delivered"
-    };
-
-    // 1. Insert into Supabase
-    if (this.client) {
-      try {
-        await this.client.from("messages").insert({
-          id: msgId,
-          workspace_id: workspaceId,
-          contact_id: contactId,
-          sender,
-          text,
-          time: timeStr,
-          day: "Today",
-          status: "delivered"
-        });
-      } catch (err) {
-        console.warn("Supabase message insert error:", err);
-      }
-    }
-
-    // 2. Insert into local store
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    if (!store.messages) store.messages = {};
-    if (!store.messages[contactId]) store.messages[contactId] = [];
-    store.messages[contactId].push(newMsg);
-    this._saveLocalStore();
-    this._emit("new_message", { contactId, message: newMsg });
-
-    // Simulate AI response if customer sends message and human takeover is off
-    const contact = (store.contacts || []).find(c => c.id === contactId);
-    if (sender === "customer" && contact && contact.status !== "needs_human") {
-      setTimeout(async () => {
-        const aiMsgId = "m-ai-" + Date.now();
-        const aiReply = {
-          id: aiMsgId,
-          sender: "ai",
-          text: `Namaste ji! 🙏 Sharma Jewellers WhatsApp assistant active hai. Aapka message receive ho gaya hai: "${text.substring(0, 30)}...". Kripya batayein hum aapki kya sahayata karein?`,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          day: "Today",
-          status: "delivered"
-        };
-
-        if (this.client) {
-          try {
-            await this.client.from("messages").insert({
-              id: aiMsgId,
-              workspace_id: workspaceId,
-              contact_id: contactId,
-              sender: "ai",
-              text: aiReply.text,
-              time: aiReply.time,
-              day: "Today",
-              status: "delivered"
-            });
-          } catch (e) {
-            console.warn("Supabase AI reply insert:", e);
+        this.client = window.supabase.createClient(this.supabaseUrl, this.anonKey, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
           }
-        }
-
-        store.messages[contactId].push(aiReply);
-        this._saveLocalStore();
-        this._emit("new_message", { contactId, message: aiReply });
-      }, 1200);
-    }
-
-    return newMsg;
-  }
-
-  async toggleHumanTakeover(contactId, needsHuman, workspaceId = this.currentWorkspaceId) {
-    const status = needsHuman ? "needs_human" : "auto_resolved";
-    const assignedTo = needsHuman ? "Rajesh Sharma" : "AI Assistant";
-
-    if (this.client) {
-      try {
-        await this.client
-          .from("contacts")
-          .update({ status, assigned_to: assignedTo, updated_at: new Date().toISOString() })
-          .eq("id", contactId)
-          .eq("workspace_id", workspaceId);
-      } catch (err) {
-        console.warn("Supabase contact update error:", err);
-      }
-    }
-
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    const contact = (store.contacts || []).find(c => c.id === contactId);
-    if (contact) {
-      contact.status = status;
-      contact.assignedTo = assignedTo;
-      this._saveLocalStore();
-      this._emit("contact_status_changed", contact);
-      return contact;
-    }
-    return null;
-  }
-
-  async getBroadcasts(workspaceId = this.currentWorkspaceId) {
-    if (this.client) {
-      try {
-        const { data, error } = await this.client
-          .from("broadcasts")
-          .select("*")
-          .eq("workspace_id", workspaceId)
-          .order("created_at", { ascending: false });
-        if (!error && data && data.length > 0) {
-          return data.map(b => ({
-            id: b.id,
-            name: b.name,
-            templateName: b.template_name,
-            audience: b.audience,
-            scheduledAt: b.scheduled_at,
-            status: b.status,
-            sent: b.sent || 0,
-            delivered: b.delivered || "—",
-            read: b.read || "—",
-            replied: b.replied || "—"
-          }));
-        }
-      } catch (err) {
-        console.warn("Falling back to local broadcasts cache:", err);
-      }
-    }
-
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.broadcasts || [];
-  }
-
-  async createBroadcast(broadcastData, workspaceId = this.currentWorkspaceId) {
-    const newBroadcast = {
-      id: "bc-" + Date.now(),
-      name: broadcastData.name || "Festive Offer Broadcast",
-      templateName: broadcastData.templateName || "custom_template",
-      audience: broadcastData.audience || "Subscribed Contacts",
-      scheduledAt: broadcastData.scheduledAt || "Just now",
-      status: "Scheduled",
-      sent: 0,
-      delivered: "0%",
-      read: "0%",
-      replied: "0%"
-    };
-
-    if (this.client) {
-      try {
-        await this.client.from("broadcasts").insert({
-          id: newBroadcast.id,
-          workspace_id: workspaceId,
-          name: newBroadcast.name,
-          template_name: newBroadcast.templateName,
-          audience: newBroadcast.audience,
-          scheduled_at: newBroadcast.scheduledAt,
-          status: newBroadcast.status,
-          sent: 0,
-          delivered: "0%",
-          read: "0%",
-          replied: "0%"
         });
       } catch (err) {
-        console.warn("Supabase create broadcast error:", err);
+        console.error("[Chirpdesk] Failed to initialize Supabase client:", err);
       }
     }
-
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    if (!store.broadcasts) store.broadcasts = [];
-    store.broadcasts.unshift(newBroadcast);
-    this._saveLocalStore();
-    this._emit("broadcast_created", newBroadcast);
-    return newBroadcast;
   }
 
-  async getWorkflows(workspaceId = this.currentWorkspaceId) {
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.workflows || [];
+  // ---------------------------------------------------------------------------
+  // Event Bus
+  // ---------------------------------------------------------------------------
+  on(event, handler) {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event).add(handler);
+    return () => this.listeners.get(event)?.delete(handler);
   }
 
-  async getRecentActivity(workspaceId = this.currentWorkspaceId) {
-    if (this.client) {
+  emit(event, payload) {
+    const set = this.listeners.get(event);
+    if (!set) return;
+    set.forEach((fn) => {
       try {
-        const { data, error } = await this.client
-          .from("recent_activity")
-          .select("*")
-          .eq("workspace_id", workspaceId)
-          .order("created_at", { ascending: false });
-        if (!error && data && data.length > 0) {
-          return data.map(a => ({
-            id: a.id,
-            type: a.type,
-            title: a.title,
-            time: a.time,
-            desc: a.description
-          }));
-        }
+        fn(payload);
       } catch (err) {
-        console.warn("Falling back to local activity cache:", err);
+        console.error(`[Chirpdesk] Listener error on '${event}':`, err);
       }
-    }
-
-    const store = this.store.storeData[workspaceId] || this.store.storeData["ws-sharma-jewellers"];
-    return store.recentActivity || [];
+    });
   }
 
-  on(event, callback) {
-    if (!this.listeners.has(event)) {
-      this.listeners.set(event, []);
+  // ---------------------------------------------------------------------------
+  // Authentication (Supabase Auth)
+  // ---------------------------------------------------------------------------
+  async getSession() {
+    if (!this.client) return { session: null, user: null, accessToken: null };
+    const { data, error } = await this.client.auth.getSession();
+    if (error || !data || !data.session) {
+      return { session: null, user: null, accessToken: null, error };
     }
-    this.listeners.get(event).push(callback);
-    return () => {
-      const arr = this.listeners.get(event) || [];
-      this.listeners.set(event, arr.filter(cb => cb !== callback));
+    return {
+      session: data.session,
+      user: data.session.user || null,
+      accessToken: data.session.access_token || null,
+      error: null
     };
   }
 
-  _emit(event, data) {
-    const arr = this.listeners.get(event);
-    if (arr) {
-      arr.forEach(cb => {
-        try {
-          cb(data);
-        } catch (err) {
-          console.error("Listener error for event:", event, err);
-        }
-      });
+  onAuthStateChange(callback) {
+    if (!this.client) return { data: { subscription: { unsubscribe: () => { } } } };
+    return this.client.auth.onAuthStateChange((event, session) => {
+      callback(event, session);
+    });
+  }
+
+  async signInWithPassword(email, password) {
+    if (!this.client) {
+      return { data: null, error: { message: "Supabase client failed to load. Check internet connection." } };
     }
+    const res = await this.client.auth.signInWithPassword({ email: email.trim(), password });
+    if (!res.error && res.data?.session) {
+      try {
+        await this.bootstrapWorkspace();
+      } catch (bootErr) {
+        console.warn("[Chirpdesk] Workspace bootstrap warning after sign-in:", bootErr);
+      }
+    }
+    return res;
+  }
+
+  async signUp(email, password, shopName) {
+    if (!this.client) {
+      return { data: null, error: { message: "Supabase client failed to load. Check internet connection." } };
+    }
+    const cleanShop = (shopName || "").trim();
+    const res = await this.client.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: cleanShop ? { shop_name: cleanShop } : {},
+        emailRedirectTo: `${window.location.origin}/dashboard.html`
+      }
+    });
+
+    if (res.error) return { ...res, needsEmailConfirmation: false };
+
+    const session = res.data?.session || null;
+    if (session) {
+      try {
+        await this.bootstrapWorkspace(cleanShop);
+      } catch (bootErr) {
+        console.warn("[Chirpdesk] Workspace bootstrap warning after sign-up:", bootErr);
+      }
+      return { ...res, needsEmailConfirmation: false };
+    }
+    return { ...res, needsEmailConfirmation: true };
+  }
+
+  async signInWithOtp(email) {
+    if (!this.client) {
+      return { data: null, error: { message: "Supabase client failed to load." } };
+    }
+    return this.client.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo: `${window.location.origin}/dashboard.html`
+      }
+    });
+  }
+
+  async signInAsDemo() {
+    if (!this.client) {
+      return { data: null, error: { message: "Supabase client failed to load. Check internet connection." } };
+    }
+    const res = await this.apiFetch("/api/demo-login", {
+      method: "POST",
+      requireAuth: false,
+      timeoutMs: 25000
+    });
+    if (!res.access_token || !res.refresh_token) {
+      throw new Error("Backend did not return a valid demo Supabase session.");
+    }
+    const { data, error } = await this.client.auth.setSession({
+      access_token: res.access_token,
+      refresh_token: res.refresh_token
+    });
+    if (error) {
+      throw new Error(error.message || "Failed to persist demo session.");
+    }
+    return { data: { ...res, session: data?.session }, error: null };
+  }
+
+  async resetDemoWorkspace() {
+    return this.apiFetch("/api/demo/reset", { method: "POST", timeoutMs: 25000 });
+  }
+
+  async signOut({ isDemo = false } = {}) {
+    if (isDemo) {
+      try {
+        await this.apiFetch("/api/demo/logout-reset", { method: "POST", timeoutMs: 8000 });
+      } catch (err) {
+        console.warn("[Chirpdesk] Demo logout reset skipped:", err);
+      }
+    }
+    this.teardownRealtime();
+    if (!this.client) return;
+    await this.client.auth.signOut();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Core FastAPI HTTP Client
+  // ---------------------------------------------------------------------------
+  async apiFetch(path, options = {}) {
+    const {
+      method = "GET",
+      body = null,
+      requireAuth = true,
+      timeoutMs = 20000
+    } = options;
+
+    const headers = { ...(options.headers || {}) };
+    if (body !== null && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    if (requireAuth) {
+      const { accessToken } = await this.getSession();
+      if (!accessToken) {
+        const authErr = new Error("Not signed in. Please log in to continue.");
+        authErr.status = 401;
+        throw authErr;
+      }
+      headers["Authorization"] = `Bearer ${accessToken}`;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    let response;
+    try {
+      response = await fetch(`${this.backendUrl}${path}`, {
+        method,
+        headers,
+        body: body !== null ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+        signal: controller.signal
+      });
+    } catch (networkErr) {
+      clearTimeout(timer);
+      if (networkErr.name === "AbortError") {
+        throw new Error("Request timed out while contacting Chirpdesk backend.");
+      }
+      throw new Error(`Cannot reach Chirpdesk backend (${this.backendUrl}). Ensure FastAPI is running on port 8000.`);
+    }
+    clearTimeout(timer);
+
+    const rawText = await response.text();
+    let parsed = {};
+    try {
+      parsed = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      parsed = { detail: rawText };
+    }
+
+    if (!response.ok) {
+      const msg = parsed.detail || parsed.error || parsed.message || `HTTP ${response.status}`;
+      const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      err.status = response.status;
+      err.payload = parsed;
+      throw err;
+    }
+
+    return parsed;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public Health & Workspace Lifecycle
+  // ---------------------------------------------------------------------------
+  async getHealth() {
+    return this.apiFetch("/health", { requireAuth: false, timeoutMs: 8000 });
+  }
+
+  async bootstrapWorkspace(shopName = "") {
+    return this.apiFetch("/api/workspace/bootstrap", {
+      method: "POST",
+      body: { shop_name: shopName || null }
+    });
+  }
+
+  async getWorkspace() {
+    return this.apiFetch("/api/workspace");
+  }
+
+  async updateWorkspace(payload) {
+    return this.apiFetch("/api/workspace", { method: "PUT", body: payload });
+  }
+
+  async getOverview() {
+    return this.apiFetch("/api/overview");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shop Memory, Gemini Draft Extractor & AI Sandbox
+  // ---------------------------------------------------------------------------
+  async listMemory(type = "all", search = "") {
+    const qs = new URLSearchParams();
+    if (type && type !== "all") qs.set("type", type);
+    if (search && search.trim()) qs.set("search", search.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return this.apiFetch(`/api/memory${suffix}`);
+  }
+
+  async createMemory(payload) {
+    return this.apiFetch("/api/memory", { method: "POST", body: payload });
+  }
+
+  async batchCreateMemory(items) {
+    return this.apiFetch("/api/memory/batch", { method: "POST", body: { items }, timeoutMs: 25000 });
+  }
+
+  async updateMemory(itemId, payload) {
+    return this.apiFetch(`/api/memory/${encodeURIComponent(itemId)}`, { method: "PUT", body: payload });
+  }
+
+  async deleteMemory(itemId) {
+    return this.apiFetch(`/api/memory/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+  }
+
+  async extractMemoryDrafts(rawText) {
+    return this.apiFetch("/api/memory/extract", {
+      method: "POST",
+      body: { raw_text: rawText },
+      timeoutMs: 30000
+    });
+  }
+
+  async getPromptPreview() {
+    return this.apiFetch("/api/ai/prompt-preview");
+  }
+
+  async testAi(question, history = []) {
+    return this.apiFetch("/api/ai/test", {
+      method: "POST",
+      body: { question, history },
+      timeoutMs: 25000
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Contacts, CSV Import, Inbox Messages & Manual Reply
+  // ---------------------------------------------------------------------------
+  async listContacts({ filter = "all", tag = "", search = "" } = {}) {
+    const qs = new URLSearchParams();
+    if (filter && filter !== "all") qs.set("filter", filter);
+    if (tag && tag.trim()) qs.set("tag", tag.trim());
+    if (search && search.trim()) qs.set("search", search.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return this.apiFetch(`/api/contacts${suffix}`);
+  }
+
+  async createContact(payload) {
+    return this.apiFetch("/api/contacts", { method: "POST", body: payload });
+  }
+
+  async importContactsCsv(rows) {
+    return this.apiFetch("/api/contacts/import-csv", {
+      method: "POST",
+      body: { rows },
+      timeoutMs: 25000
+    });
+  }
+
+  async patchContact(contactId, payload) {
+    return this.apiFetch(`/api/contacts/${encodeURIComponent(contactId)}`, { method: "PATCH", body: payload });
+  }
+
+  async listMessages(contactId) {
+    return this.apiFetch(`/api/messages?contact_id=${encodeURIComponent(contactId)}`);
+  }
+
+  async sendManualReply({ contactId, message, templateName = null }) {
+    return this.apiFetch("/api/reply", {
+      method: "POST",
+      body: {
+        contact_id: contactId,
+        message,
+        template_name: templateName || null
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Send Messages (AI Draft, 24h Window Check & Broadcast)
+  // ---------------------------------------------------------------------------
+  async aiDraftMessage(intent) {
+    return this.apiFetch("/api/ai/draft", {
+      method: "POST",
+      body: { intent },
+      timeoutMs: 25000
+    });
+  }
+
+  async getBroadcastEligibility(audience = "all", tag = null) {
+    return this.apiFetch("/api/broadcast/eligibility", {
+      method: "POST",
+      body: { audience, tag: tag || null }
+    });
+  }
+
+  async sendBroadcast(payload) {
+    return this.apiFetch("/api/broadcast", {
+      method: "POST",
+      body: payload,
+      timeoutMs: 60000
+    });
+  }
+
+  async listBroadcasts() {
+    return this.apiFetch("/api/broadcasts");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Daily Rates
+  // ---------------------------------------------------------------------------
+  async listRateAlerts() {
+    return this.apiFetch("/api/rate-alerts");
+  }
+
+  async createRateAlert(payload) {
+    return this.apiFetch("/api/rate-alerts", { method: "POST", body: payload });
+  }
+
+  async updateRateAlert(itemId, payload) {
+    return this.apiFetch(`/api/rate-alerts/${encodeURIComponent(itemId)}`, { method: "PUT", body: payload });
+  }
+
+  async deleteRateAlert(itemId) {
+    return this.apiFetch(`/api/rate-alerts/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+  }
+
+  async testRateAlerts(toPhone, templateName = null) {
+    return this.apiFetch("/api/rate-alerts/test", {
+      method: "POST",
+      body: { to_phone: toPhone, template_name: templateName || null }
+    });
+  }
+
+  async broadcastRateAlerts({ templateName = null, templateLanguage = "en" } = {}) {
+    return this.apiFetch("/api/rate-alerts/broadcast", {
+      method: "POST",
+      body: { template_name: templateName || null, template_language: templateLanguage || "en" },
+      timeoutMs: 60000
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Workspace-Scoped Supabase Realtime
+  // ---------------------------------------------------------------------------
+  setupRealtime(workspaceId) {
+    if (!this.client || !workspaceId) return;
+    if (this.activeRealtimeWorkspaceId === workspaceId && this.realtimeChannel) return;
+
+    this.teardownRealtime();
+    this.activeRealtimeWorkspaceId = workspaceId;
+
+    const filter = `workspace_id=eq.${workspaceId}`;
+    this.realtimeChannel = this.client
+      .channel(`workspace-${workspaceId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter }, (payload) => {
+        this.emit("realtime:message", payload);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "contacts", filter }, (payload) => {
+        this.emit("realtime:contact", payload);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "rate_alerts", filter }, (payload) => {
+        this.emit("realtime:rate_alert", payload);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "shop_memory_items", filter }, (payload) => {
+        this.emit("realtime:memory", payload);
+      })
+      .subscribe((status) => {
+        this.emit("realtime:status", { status, workspaceId });
+      });
+  }
+
+  teardownRealtime() {
+    if (this.client && this.realtimeChannel) {
+      try {
+        this.client.removeChannel(this.realtimeChannel);
+      } catch (err) {
+        console.warn("[Chirpdesk] Realtime cleanup warning:", err);
+      }
+    }
+    this.realtimeChannel = null;
+    this.activeRealtimeWorkspaceId = null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Formatting Utilities
+  // ---------------------------------------------------------------------------
+  timeAgo(isoString) {
+    if (!isoString) return "";
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));
+    if (diffSec < 60) return "Just now";
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    return `${Math.floor(diffHr / 24)}d ago`;
   }
 }
 
-// Global instance
-window.chirpdesk = new ChirpdeskDataService();
+if (typeof window !== "undefined") {
+  window.chirpdesk = new ChirpdeskService();
+}

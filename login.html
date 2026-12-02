@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign in to Chirpdesk — WhatsApp AI for Indian Retail</title>
+  <title>Sign in to Chirpdesk — WhatsApp AI for Your Shop</title>
 
   <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,6 +15,9 @@
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Official Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- Shared Design System: LIGHT "Blue + Ink" with Optional Dark Navy -->
   <link rel="stylesheet" href="theme.css">
@@ -113,191 +116,335 @@
 
 <body class="min-h-screen bg-canvas text-charcoal flex flex-col justify-between p-4 sm:p-6 antialiased">
 
-  <!-- Top brand header -->
-  <header class="max-w-6xl mx-auto w-full flex items-center justify-between py-2">
+  <!-- Top Simple Navigation -->
+  <header class="w-full max-w-6xl mx-auto flex items-center justify-between py-2">
     <a href="index.html" class="flex items-center gap-2.5 group">
-      <div class="w-9 h-9 rounded-brand-sm bg-primary flex items-center justify-center text-white shadow-soft">
-        <i data-lucide="message-square-quote" class="w-5 h-5 text-white"></i>
+      <div class="w-9 h-9 rounded-brand-sm bg-primary flex items-center justify-center shadow-soft">
+        <i data-lucide="message-square-text" class="w-5 h-5 text-white"></i>
       </div>
-      <span class="text-xl font-bold tracking-tight text-charcoal">Chirpdesk</span>
+      <span class="font-bold text-xl tracking-tight text-charcoal">Chirpdesk</span>
     </a>
-    <a href="index.html"
-      class="text-xs font-semibold text-muted hover:text-charcoal flex items-center gap-1 transition">
-      <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-      <span>Back to website</span>
-    </a>
+
+    <div class="flex items-center gap-3">
+      <button id="themeToggleBtn" type="button" title="Toggle Dark Mode"
+        class="p-2 rounded-brand-sm bg-card border border-card-border text-muted hover:text-charcoal transition">
+        <i data-lucide="moon" class="w-4 h-4"></i>
+      </button>
+      <a href="index.html"
+        class="text-sm font-medium text-muted hover:text-charcoal transition flex items-center gap-1.5">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to home</span>
+      </a>
+    </div>
   </header>
 
-  <!-- Main auth card container -->
-  <main class="max-w-md w-full mx-auto my-8">
-    <div class="bg-card rounded-brand border border-card-border p-6 sm:p-8 shadow-card">
+  <!-- Main Auth Card -->
+  <main class="w-full max-w-md mx-auto my-8">
+    <div class="bg-card border border-card-border rounded-brand-lg shadow-float p-6 sm:p-8 space-y-6">
 
-      <!-- One-click Demo Access Banner -->
-      <div class="mb-6 p-4 rounded-brand-sm bg-primary-light border border-primary-border space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-primary flex items-center gap-1.5">
-            <i data-lucide="zap" class="w-3.5 h-3.5 text-primary"></i> Instant Demo Workspaces
-          </span>
-          <span class="text-[10px] font-semibold text-muted">No password needed</span>
+      <!-- Heading -->
+      <div class="text-center space-y-2">
+        <div
+          class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-light text-primary-deep text-xs font-semibold border border-primary-border">
+          <span class="w-2 h-2 rounded-full bg-status-success animate-pulse"></span>
+          Self-Serve WhatsApp AI for Shops
         </div>
-        <p class="text-xs text-charcoal/80 leading-snug">
-          Explore the fully functional dashboard pre-loaded with authentic Indian SME data:
+        <h1 class="text-2xl font-bold text-charcoal tracking-tight" id="authHeadline">
+          Sign in to your Shop
+        </h1>
+        <p class="text-sm text-muted" id="authSubheadline">
+          Manage your Shop Memory, customer WhatsApp replies &amp; daily updates.
         </p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-          <button id="loginAsSharmaBtn" type="button"
-            class="p-2.5 bg-card hover:bg-canvas border border-card-border rounded-md text-left transition flex flex-col">
-            <span class="text-xs font-bold text-primary">Sharma Jewellers</span>
-            <span class="text-[10px] text-muted">Jaipur • Bullion &amp; Bridal</span>
-          </button>
-          <button id="loginAsGuptaBtn" type="button"
-            class="p-2.5 bg-card hover:bg-canvas border border-card-border rounded-md text-left transition flex flex-col">
-            <span class="text-xs font-bold text-info">Gupta General Store</span>
-            <span class="text-[10px] text-muted">Indore • Kirana &amp; Grocery</span>
-          </button>
-        </div>
       </div>
 
-      <!-- Auth Tabs: Sign in vs Create Account -->
-      <div class="flex items-center justify-center p-1 bg-canvas rounded-brand-sm border border-card-border mb-6">
-        <button id="tabSignInBtn"
-          class="flex-1 py-2 text-xs font-bold rounded-md bg-card text-charcoal shadow-sm transition">
+      <!-- Mode Switch Tabs: Sign In / Create Shop Account -->
+      <div class="grid grid-cols-2 p-1 bg-canvas rounded-brand-sm border border-card-border">
+        <button id="tabSignInBtn" type="button"
+          class="py-2 text-xs font-semibold rounded-[10px] bg-card shadow-soft text-charcoal transition">
           Sign In
         </button>
-        <button id="tabSignUpBtn"
-          class="flex-1 py-2 text-xs font-bold rounded-md text-muted hover:text-charcoal transition">
-          Create Account
+        <button id="tabSignUpBtn" type="button"
+          class="py-2 text-xs font-semibold rounded-[10px] text-muted hover:text-charcoal transition">
+          Create Shop Account
         </button>
       </div>
 
-      <!-- Form Mode Header -->
-      <div class="mb-5">
-        <h1 id="authTitle" class="text-2xl font-extrabold text-charcoal tracking-tight">Welcome back</h1>
-        <p id="authSubtitle" class="text-xs text-muted mt-1">Sign in with your email or shop's WhatsApp number.</p>
-      </div>
+      <!-- Inline Feedback Banner -->
+      <div id="authAlert" class="hidden rounded-brand-sm p-3 text-xs font-medium border"></div>
 
-      <!-- Auth Form -->
+      <!-- Supabase Auth Form -->
       <form id="authForm" class="space-y-4">
-
-        <!-- Shop Name (Only visible in Sign Up) -->
         <div id="shopNameField" class="hidden">
-          <label class="block text-xs font-bold text-charcoal mb-1">Business / Shop Name</label>
-          <input id="shopNameInput" type="text" placeholder="e.g. Royal Jewellers"
-            class="w-full px-3.5 py-2.5 bg-canvas rounded-brand-sm border border-card-border text-sm text-charcoal placeholder-muted focus:outline-none focus:ring-2 focus:ring-slate-accent">
+          <label for="shopNameInput" class="block text-xs font-semibold text-charcoal-soft mb-1.5">
+            Shop / Business Name <span class="text-status-danger">*</span>
+          </label>
+          <input type="text" id="shopNameInput" placeholder="e.g., Laxmi Jewellers, Patel Kirana Store"
+            class="w-full px-3.5 py-2.5 text-sm bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary transition">
         </div>
 
-        <!-- Email Field -->
         <div>
-          <label class="block text-xs font-bold text-charcoal mb-1">Email address</label>
-          <input id="emailInput" type="email" required placeholder="rajesh@sharmajewellers.in"
-            value="rajesh@sharmajewellers.in"
-            class="w-full px-3.5 py-2.5 bg-canvas rounded-brand-sm border border-card-border text-sm text-charcoal placeholder-muted focus:outline-none focus:ring-2 focus:ring-slate-accent">
+          <label for="emailInput" class="block text-xs font-semibold text-charcoal-soft mb-1.5">
+            Email Address
+          </label>
+          <input type="email" id="emailInput" required autocomplete="email" placeholder="owner@yourshop.in"
+            class="w-full px-3.5 py-2.5 text-sm bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary transition">
         </div>
 
-        <!-- Password Field -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-bold text-charcoal">Password</label>
-            <a href="#" class="text-[11px] font-semibold text-slate-accent hover:underline">Forgot?</a>
-          </div>
-          <input id="passwordInput" type="password" required placeholder="••••••••" value="sharma@2026"
-            class="w-full px-3.5 py-2.5 bg-canvas rounded-brand-sm border border-card-border text-sm text-charcoal placeholder-muted focus:outline-none focus:ring-2 focus:ring-slate-accent">
+        <div id="passwordField">
+          <label for="passwordInput" class="block text-xs font-semibold text-charcoal-soft mb-1.5">
+            Password
+          </label>
+          <input type="password" id="passwordInput" required autocomplete="current-password"
+            placeholder="Minimum 6 characters"
+            class="w-full px-3.5 py-2.5 text-sm bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary transition">
         </div>
 
-        <!-- Submit Button -->
-        <button id="authSubmitBtn" type="submit"
-          class="w-full py-3 rounded-brand-sm bg-primary text-white font-bold text-sm hover:bg-primary-hover transition shadow-soft flex items-center justify-center gap-2 mt-2">
-          <span id="submitBtnText">Sign In to Dashboard</span>
+        <button type="submit" id="authSubmitBtn"
+          class="w-full py-2.5 px-4 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-brand-sm shadow-soft transition flex items-center justify-center gap-2 disabled:opacity-60">
+          <span id="authSubmitText">Sign in to Dashboard</span>
           <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+
+        <button type="button" id="otpToggleBtn"
+          class="w-full py-2 text-xs font-medium text-primary hover:underline text-center">
+          Prefer passwordless login? Email me a Magic Link
         </button>
       </form>
 
-      <!-- Alternate OTP Login option -->
-      <div class="mt-6 pt-5 border-t border-card-border text-center">
-        <p class="text-xs text-muted mb-3">Prefer mobile OTP authentication?</p>
-        <button id="otpToggleBtn" type="button"
-          class="w-full py-2.5 rounded-brand-sm bg-canvas border border-card-border font-semibold text-xs text-charcoal hover:bg-sidebar transition flex items-center justify-center gap-2">
-          <i data-lucide="smartphone" class="w-4 h-4 text-primary"></i>
-          <span>Login via WhatsApp OTP</span>
+      <!-- Try Live Demo Entry Point -->
+      <div class="pt-4 border-t border-card-border space-y-2">
+        <div class="flex items-center justify-between text-[11px] text-muted">
+          <span>Want to explore without signing up?</span>
+          <span class="font-semibold text-primary-deep">No card needed</span>
+        </div>
+        <button id="tryDemoBtn" type="button"
+          class="w-full py-2.5 px-4 bg-primary-light hover:bg-primary/15 text-primary-deep font-semibold text-sm rounded-brand-sm border border-primary-border transition flex items-center justify-center gap-2 disabled:opacity-60">
+          <i data-lucide="play-circle" class="w-4 h-4 text-primary"></i>
+          <span id="tryDemoText">Try live demo (Sharma Jewellers, Jaipur)</span>
         </button>
       </div>
 
-    </div>
+      <!-- Security & Architecture Note -->
+      <div class="pt-3 border-t border-card-border text-center space-y-1">
+        <p class="text-[11px] text-muted">
+          Each shop gets its own isolated workspace protected by Supabase Auth &amp; Row-Level Security.
+        </p>
+        <p class="text-[11px] text-muted">
+          No Meta tokens or AI keys are ever stored in your browser.
+        </p>
+      </div>
 
-    <!-- Security notice -->
-    <p class="text-center text-[11px] text-muted mt-4">
-      Official Meta Cloud API Verified • Row Level Security Enabled
-    </p>
+    </div>
   </main>
 
-  <!-- Footer -->
-  <footer class="max-w-6xl mx-auto w-full text-center py-4 text-xs text-muted">
-    © 2026 Chirpdesk Technologies Pvt. Ltd. • Made with ♥ in India
+  <!-- Minimal Footer -->
+  <footer class="w-full max-w-6xl mx-auto text-center py-4 text-xs text-muted">
+    © 2026 Chirpdesk • Built for Indian Retail &amp; Local Businesses • v1.2.4-bharat
   </footer>
 
-  <script src="mock-data.js"></script>
+  <!-- Auth Client -->
   <script src="supabase.js"></script>
   <script>
-    lucide.createIcons();
+    (function () {
+      lucide.createIcons();
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const isSignup = urlParams.get('mode') === 'signup';
+      let authMode = "signin"; // 'signin' | 'signup' | 'otp'
 
-    const tabSignInBtn = document.getElementById('tabSignInBtn');
-    const tabSignUpBtn = document.getElementById('tabSignUpBtn');
-    const authTitle = document.getElementById('authTitle');
-    const authSubtitle = document.getElementById('authSubtitle');
-    const shopNameField = document.getElementById('shopNameField');
-    const submitBtnText = document.getElementById('submitBtnText');
-    const authForm = document.getElementById('authForm');
+      const els = {
+        themeBtn: document.getElementById("themeToggleBtn"),
+        tabSignIn: document.getElementById("tabSignInBtn"),
+        tabSignUp: document.getElementById("tabSignUpBtn"),
+        headline: document.getElementById("authHeadline"),
+        subheadline: document.getElementById("authSubheadline"),
+        shopField: document.getElementById("shopNameField"),
+        shopInput: document.getElementById("shopNameInput"),
+        emailInput: document.getElementById("emailInput"),
+        passwordField: document.getElementById("passwordField"),
+        passwordInput: document.getElementById("passwordInput"),
+        otpToggle: document.getElementById("otpToggleBtn"),
+        submitBtn: document.getElementById("authSubmitBtn"),
+        submitText: document.getElementById("authSubmitText"),
+        tryDemoBtn: document.getElementById("tryDemoBtn"),
+        tryDemoText: document.getElementById("tryDemoText"),
+        form: document.getElementById("authForm"),
+        alert: document.getElementById("authAlert")
+      };
 
-    function setMode(mode) {
-      if (mode === 'signup') {
-        tabSignUpBtn.className = 'flex-1 py-2 text-xs font-bold rounded-md bg-card text-charcoal shadow-sm transition';
-        tabSignInBtn.className = 'flex-1 py-2 text-xs font-bold rounded-md text-muted hover:text-charcoal transition';
-        authTitle.textContent = 'Create Shop Account';
-        authSubtitle.textContent = 'Start your 14-day free trial with 500 WhatsApp credits.';
-        shopNameField.classList.remove('hidden');
-        submitBtnText.textContent = 'Create Account & Launch';
-      } else {
-        tabSignInBtn.className = 'flex-1 py-2 text-xs font-bold rounded-md bg-card text-charcoal shadow-sm transition';
-        tabSignUpBtn.className = 'flex-1 py-2 text-xs font-bold rounded-md text-muted hover:text-charcoal transition';
-        authTitle.textContent = 'Welcome back';
-        authSubtitle.textContent = 'Sign in with your email or shop\'s WhatsApp number.';
-        shopNameField.classList.add('hidden');
-        submitBtnText.textContent = 'Sign In to Dashboard';
+      function showAlert(msg, type = "error") {
+        els.alert.classList.remove("hidden");
+        if (type === "success") {
+          els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200";
+        } else if (type === "info") {
+          els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-primary-light border-primary-border text-primary-deep";
+        } else {
+          els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-red-50 border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200";
+        }
+        els.alert.textContent = msg;
       }
-    }
 
-    if (isSignup) setMode('signup');
-
-    tabSignInBtn.addEventListener('click', () => setMode('signin'));
-    tabSignUpBtn.addEventListener('click', () => setMode('signup'));
-
-    // Fast Demo buttons
-    document.getElementById('loginAsSharmaBtn').addEventListener('click', () => {
-      window.chirpdesk.setWorkspace('ws-sharma-jewellers');
-      window.location.href = 'dashboard.html';
-    });
-
-    document.getElementById('loginAsGuptaBtn').addEventListener('click', () => {
-      window.chirpdesk.setWorkspace('ws-gupta-general');
-      window.location.href = 'dashboard.html';
-    });
-
-    authForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      // Default to Sharma Jewellers on standard form submit
-      window.chirpdesk.setWorkspace('ws-sharma-jewellers');
-      window.location.href = 'dashboard.html';
-    });
-
-    document.getElementById('otpToggleBtn').addEventListener('click', () => {
-      const phone = prompt('Enter your 10-digit WhatsApp phone number:', '9820154321');
-      if (phone) {
-        alert('OTP sent to WhatsApp: 8492. Redirecting to dashboard...');
-        window.location.href = 'dashboard.html';
+      function clearAlert() {
+        els.alert.classList.add("hidden");
+        els.alert.textContent = "";
       }
-    });
+
+      function setLoading(loading, label) {
+        els.submitBtn.disabled = loading;
+        if (label) els.submitText.textContent = label;
+      }
+
+      function setMode(mode) {
+        authMode = mode;
+        clearAlert();
+
+        const activeTabCls = "py-2 text-xs font-semibold rounded-[10px] bg-card shadow-soft text-charcoal transition";
+        const idleTabCls = "py-2 text-xs font-semibold rounded-[10px] text-muted hover:text-charcoal transition";
+
+        if (mode === "signin") {
+          els.tabSignIn.className = activeTabCls;
+          els.tabSignUp.className = idleTabCls;
+          els.headline.textContent = "Sign in to your Shop";
+          els.subheadline.textContent = "Manage your Shop Memory, WhatsApp chats & broadcasts.";
+          els.shopField.classList.add("hidden");
+          els.shopInput.required = false;
+          els.passwordField.classList.remove("hidden");
+          els.passwordInput.required = true;
+          els.passwordInput.autocomplete = "current-password";
+          els.submitText.textContent = "Sign in to Dashboard";
+          els.otpToggle.textContent = "Prefer passwordless login? Email me a Magic Link";
+        } else if (mode === "signup") {
+          els.tabSignIn.className = idleTabCls;
+          els.tabSignUp.className = activeTabCls;
+          els.headline.textContent = "Create your Shop Account";
+          els.subheadline.textContent = "Set up your AI WhatsApp assistant in 2 minutes.";
+          els.shopField.classList.remove("hidden");
+          els.shopInput.required = true;
+          els.passwordField.classList.remove("hidden");
+          els.passwordInput.required = true;
+          els.passwordInput.autocomplete = "new-password";
+          els.submitText.textContent = "Create Shop & Continue";
+          els.otpToggle.textContent = "Prefer passwordless login? Email me a Magic Link";
+        } else {
+          els.tabSignIn.className = activeTabCls;
+          els.tabSignUp.className = idleTabCls;
+          els.headline.textContent = "Passwordless Magic Link";
+          els.subheadline.textContent = "We will send a 1-click sign-in link to your email.";
+          els.shopField.classList.add("hidden");
+          els.shopInput.required = false;
+          els.passwordField.classList.add("hidden");
+          els.passwordInput.required = false;
+          els.submitText.textContent = "Send Magic Login Link";
+          els.otpToggle.textContent = "Back to Email + Password";
+        }
+      }
+
+      els.tabSignIn.addEventListener("click", () => setMode("signin"));
+      els.tabSignUp.addEventListener("click", () => setMode("signup"));
+      els.otpToggle.addEventListener("click", () => {
+        setMode(authMode === "otp" ? "signin" : "otp");
+      });
+
+      els.themeBtn.addEventListener("click", () => {
+        const isDark = document.documentElement.classList.toggle("dark");
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+        localStorage.setItem("chirpdesk_theme", isDark ? "dark" : "light");
+      });
+
+      // Check URL ?mode=signup or existing authenticated session on page load
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("mode") === "signup") {
+        setMode("signup");
+      }
+
+      if (els.tryDemoBtn) {
+        els.tryDemoBtn.addEventListener("click", async () => {
+          clearAlert();
+          els.tryDemoBtn.disabled = true;
+          els.tryDemoText.textContent = "Opening live demo...";
+          try {
+            await window.chirpdesk.signInAsDemo();
+            window.location.href = "dashboard.html";
+          } catch (err) {
+            showAlert(err.message || "Could not start demo mode. Ensure backend is running and migrations 002+003 are applied.");
+            els.tryDemoBtn.disabled = false;
+            els.tryDemoText.textContent = "Try live demo (Sharma Jewellers, Jaipur)";
+          }
+        });
+      }
+
+      (async function checkAlreadySignedIn() {
+        if (!window.chirpdesk) return;
+        const { session } = await window.chirpdesk.getSession();
+        if (session && urlParams.get("mode") !== "signup") {
+          window.location.href = "dashboard.html";
+        }
+      })();
+
+      els.form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const email = els.emailInput.value.trim();
+        const password = els.passwordInput.value;
+        const shopName = els.shopInput.value.trim();
+
+        if (!email) {
+          showAlert("Please enter your email address.");
+          return;
+        }
+
+        if (authMode === "otp") {
+          setLoading(true, "Sending link...");
+          const { error } = await window.chirpdesk.signInWithOtp(email);
+          setLoading(false, "Send Magic Login Link");
+          if (error) {
+            showAlert(error.message || "Could not send magic link.");
+            return;
+          }
+          showAlert(`Magic login link sent to ${email}. Click the link in your inbox to open Dashboard.`, "success");
+          return;
+        }
+
+        if (password.length < 6) {
+          showAlert("Password must be at least 6 characters.");
+          return;
+        }
+
+        if (authMode === "signup") {
+          if (!shopName) {
+            showAlert("Please enter your Shop or Business Name.");
+            return;
+          }
+          setLoading(true, "Creating shop...");
+          const res = await window.chirpdesk.signUp(email, password, shopName);
+          setLoading(false, "Create Shop & Continue");
+          if (res.error) {
+            showAlert(res.error.message || "Could not create account.");
+            return;
+          }
+          if (res.needsEmailConfirmation) {
+            showAlert(
+              `Account created! Please check ${email} and click the confirmation link, then sign in here.`,
+              "success"
+            );
+            setMode("signin");
+            return;
+          }
+          window.location.href = "dashboard.html";
+          return;
+        }
+
+        // Standard Sign In
+        setLoading(true, "Signing in...");
+        const { data, error } = await window.chirpdesk.signInWithPassword(email, password);
+        setLoading(false, "Sign in to Dashboard");
+        if (error) {
+          showAlert(error.message || "Invalid email or password.");
+          return;
+        }
+        if (data?.session) {
+          window.location.href = "dashboard.html";
+        }
+      });
+    })();
   </script>
 </body>
 
