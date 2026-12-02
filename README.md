@@ -1,189 +1,242 @@
-# Chirpdesk — Multi-Tenant WhatsApp AI CRM & Automation SaaS
+# Chirpdesk
 
-![Python](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi)
-![Gemini AI](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-4285F4?style=flat-square&logo=google)
-![Supabase](https://img.shields.io/badge/Database-Supabase%20Realtime-3ECF8E?style=flat-square&logo=supabase)
-![WhatsApp Cloud API](https://img.shields.io/badge/Messaging-Meta%20Cloud%20API-25D366?style=flat-square&logo=whatsapp)
-![Tailwind CSS](https://img.shields.io/badge/UI-Modern%20Minimal%20Dashboard-3B82F6?style=flat-square&logo=tailwindcss)
+**WhatsApp AI and business automation for local shops in India.**
 
-**Chirpdesk** is a full-stack, multi-tenant **WhatsApp AI Customer Support & CRM SaaS platform** built directly on top of the **Meta WhatsApp Cloud API**, **Python FastAPI**, **Google Gemini (`gemini-2.5-flash`)**, and **Supabase**. 
+Chirpdesk lets any shop owner sign up, describe their shop once, and let an AI answer customer WhatsApp messages in Hindi, Hinglish or English using that shop's own details. Staff can watch every chat live on a web dashboard and take over manually whenever they want.
 
-Instead of relying on rigid third-party no-code bot builders, Chirpdesk implements a custom webhook engine, real-time database synchronization, and workspace-isolated AI agents so businesses can automate customer replies in natural English and Hinglish while retaining full human takeover control.
+Built for jewellers, kirana and general stores, clinics, salons and other small retailers.
 
 ---
 
-## Key Features (What Chirpdesk Can Do)
+## What it does
 
-* **Self-Serve 4-Step Shop Onboarding & Auth:** Any shop owner signs up with Supabase Auth, completes onboarding once (shop profile, timings, delivery/returns/payments, initial products & FAQs), and gets an isolated single-owner workspace (`owner_id`).
-* **Shop Memory + Gemini Draft Extractor:** Store structured Products, FAQs, Policies, and Notes. Paste raw WhatsApp/brochure text to generate reviewable `DRAFT` cards (never auto-saved without confirmation) and verify answers live inside **"Test Your AI"** before going live.
-* **AI-Powered Auto-Replies (`gemini-2.5-flash`):** Answers incoming WhatsApp queries strictly using the active shop's Shop Memory & Daily Rates; triggers configurable owner fallback + `Needs Human` flag when facts are missing, blocks prompt-injection tricks, and replies politely in text to unsupported audio/image/PDF media.
-* **Live Inbox with Human Takeover:** Fixed flexbox workspace with `24h Window Open / Closed` indicator, per-contact `AI AUTO` toggle, customer notes/tags, and manual agent replies (`POST /api/reply`) updated via **Supabase Realtime**.
-* **Send Messages & 24-Hour Meta Compliance:** AI-assisted broadcast drafting (`Draft with AI`) and live 24-hour customer service window checks (`POST /api/broadcast/eligibility`), requiring approved Meta templates outside 24 hours.
-* **Daily Rates (`rate_alerts`):** Real-time bullion, grocery, or service rates synced automatically into AI answers and broadcastable in one click.
-* **Contacts CRM & CSV Import:** Filter `All`, `Opted-in`, or `Needs Human` contacts, toggle opt-in status, or bulk import `.csv` customer lists.
+- **24/7 AI replies.** Customer messages on WhatsApp are answered by Google Gemini (`gemini-2.5-flash`) using the shop's own saved details. The AI never invents prices, stock or timings. If it does not know, it says the owner will reply and flags the chat as **Needs Human**.
+- **Shop Memory.** Each shop's profile, timings, policies, products, FAQs and daily rates are stored in Supabase and given to the AI on every query. Includes a "Test your AI" panel so owners can see exactly what the AI would answer.
+- **Guided onboarding.** After signing up, the owner fills a short wizard (shop basics, timings and policies, products, FAQs and tone).
+- **Live shared inbox.** All customer, AI and staff messages appear in real time. Each chat has an **AI AUTO** switch so staff can pause the AI and reply manually.
+- **Daily rates.** Edit today's gold/silver or grocery prices once. The AI quotes them, and you can broadcast them to opted-in customers.
+- **Send messages.** Write a message manually or have the AI draft it from your shop details, then send it to your customers.
+- **Multi-tenant.** Every shop's data is isolated by `workspace_id` with Supabase Row Level Security.
+- **Demo account.** Try the full product with fake data. Nothing is sent to real WhatsApp numbers in demo mode.
 
 ---
 
-## How It Works (End-to-End Architecture)
+## How it works
 
-When a customer sends a WhatsApp message to the connected business number, Chirpdesk executes the following real-time pipeline:
-
-```text
-+-----------------+       HTTPS Webhook        +----------------------+
-|  WhatsApp User  | -------------------------> | Meta WhatsApp Cloud  |
-+-----------------+                            |   API (Graph v21.0)  |
-        ^                                      +----------+-----------+
-        |                                                 |
-        | Outbound Reply                       POST /webhook (JSON)
-        | (Graph API)                                     |
-        |                                                 v
-+-------+---------+                            +----------------------+
-| Meta Cloud API  | <------------------------- |  Cloudflare Tunnel   |
-+-----------------+                            |  (Public HTTPS URL)  |
-                                               +----------+-----------+
-                                                          |
-                                                          v
-+-----------------+    Realtime WebSocket      +----------------------+
-|    Chirpdesk    | <------------------------- |   Python FastAPI     |
-| Modern Minimal  |                            |   Backend (:8000)    |
-+-----------------+                            +----+------------+----+
-                                                    |            |
-                                     Generate Reply |            | Log Chat
-                                                    v            v
-                                               +---------+  +---------+
-                                               | Gemini  |  |Supabase |
-                                               |2.5 Flash|  |Postgres |
-                                               +---------+  +---------+
+```
+Customer WhatsApp
+      |
+      v
+Meta WhatsApp Cloud API  --POST /webhook-->  FastAPI backend (backend/main.py)
+                                                  |
+                       1. find the shop (workspace) and save the contact + message
+                       2. build a prompt from Shop Memory + today's rates
+                       3. ask Gemini 2.5 Flash for a short reply
+                       4. send the reply through the Meta Graph API
+                       5. save the reply in Supabase
+                                                  |
+                                                  v
+                       Supabase (PostgreSQL + Auth + Realtime)
+                                                  |
+                                                  v
+                              Web dashboard (live updates)
 ```
 
-1. **Webhook Ingestion:** Meta Cloud API pushes an incoming message event (`POST /webhook`) through a secure HTTPS tunnel (**Cloudflare Tunnel** in local dev) to the **FastAPI** server.
-2. **Contact & Workspace Resolution:** FastAPI maps the incoming payload to the active workspace (e.g., `ws-sharma-jewellers`), finds or creates the sender in the Supabase `contacts` table, and stores the message with `sender_type = "customer"`.
-3. **AI Response Generation:** FastAPI sends the customer's query along with the workspace's business context to **Google Gemini (`gemini-2.5-flash`)** to generate a concise, helpful reply.
-4. **WhatsApp Dispatch & Logging:** FastAPI sends the generated reply back to the user via the **Meta Graph API** (`/messages` endpoint) and logs it in Supabase with `sender_type = "ai"`.
-5. **Live Dashboard Update:** **Supabase Realtime** broadcasts the new database rows immediately to the **Modern Minimal Frontend**, updating the Live Team Inbox in real time.
+**Tech stack**
+
+| Layer | Technology |
+| --- | --- |
+| Messaging | Meta WhatsApp Cloud API |
+| AI | Google Gemini 2.5 Flash |
+| Backend | Python, FastAPI, Uvicorn, httpx |
+| Database, auth, realtime | Supabase (PostgreSQL, Auth, Realtime, RLS) |
+| Frontend | HTML, Tailwind CSS, vanilla JavaScript, Supabase JS |
 
 ---
 
-## Tech Stack & How Each Tool Is Used
+## Project structure
 
-| Layer | Technology | Role in Chirpdesk |
-| :--- | :--- | :--- |
-| **Frontend UI** | HTML5, Tailwind CSS, Vanilla JS | Clean **Modern Minimal** multi-tenant dashboard with 4 core views: Live Inbox, Contacts, Broadcast Campaigns, and Settings. |
-| **Backend Server** | Python, FastAPI, Uvicorn | Handles Meta webhook verification (`GET /webhook`), incoming message processing (`POST /webhook`), AI orchestration, and Graph API calls. |
-| **AI Engine** | Google Gemini (`gemini-2.5-flash`) | Generates fast, context-aware customer support replies in Hinglish and English via the Google AI Studio API. |
-| **Database & Realtime** | Supabase (PostgreSQL) | Stores multi-tenant data across a 9-table UUID schema (`workspaces`, `contacts`, `messages`, `campaigns`, etc.) with Realtime enabled on `messages`. |
-| **Messaging API** | Meta WhatsApp Cloud API | Connects the WhatsApp Business Account (WABA) and business phone number for two-way messaging and template broadcasts. |
-| **Public Tunneling** | Cloudflare Tunnel (`cloudflared`) | Exposes local `http://localhost:8000` over a stable public HTTPS URL so Meta servers can deliver live webhook events during development. |
-
----
-
-## Project Structure
-
-```text
-chripdesk/
-├── index.html                           # Blue + Ink marketing landing page
-├── login.html                           # Supabase Auth login, shop sign-up & magic link
-├── dashboard.html                       # Clean 7-tab app shell + 4-step Onboarding Wizard
-├── theme.css                            # Preserved Light "Blue + Ink" & Dark mode design tokens
-├── app.js                               # Frontend controller wired to FastAPI & Supabase Realtime
-├── supabase.js                          # Supabase Auth client, JWT FastAPI caller & Realtime bus
-├── supabase-schema.sql                  # Base PostgreSQL UUID schema & RLS policies
-├── migrations/
-│   ├── 002_shop_memory_and_auth.sql     # Additive Shop Memory, owner_id & 24h window migration
-│   └── 003_demo_mode.sql                # Additive workspaces.is_demo column & index
-├── _archive/                            # Archived legacy views/chrome (nothing deleted)
-├── CHANGELOG.md                         # Simple Hinglish guide to all changes & test steps
-└── backend/
-    ├── main.py                          # FastAPI app: Meta webhooks, Auth, Demo, Shop Memory, AI
-    ├── seed_demo.py                     # Idempotent Demo User & Sharma Jewellers (Demo) seeder
-    ├── requirements.txt                 # FastAPI, google-genai, httpx, python-dotenv
-    └── .env.example                     # Environment variables template (incl. DEMO_PASSWORD)
+```
+chirpdesk/
+├── backend/            FastAPI server, seed_demo.py, .env (not committed)
+├── migrations/         SQL files to run in Supabase (see Setup)
+├── index.html          Landing page
+├── login.html          Login, signup and "Try live demo"
+├── dashboard.html      Main dashboard
+├── app.js              Dashboard logic
+└── README.md
 ```
 
 ---
 
-## Local Setup & Installation
+## Requirements
 
-### 1. Clone the Repository
+- Python 3.10 or newer
+- A [Supabase](https://supabase.com) project
+- A [Meta for Developers](https://developers.facebook.com) app with the WhatsApp product, a test or live phone number, and a permanent System User access token
+- A Google AI Studio API key for Gemini
+- [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) for local webhook testing (or a cloud host such as Render for production)
+
+---
+
+## Setup
+
+### 1. Clone and install
+
 ```bash
-git clone https://github.com/Priyanshu290508/Chripdesk.git
-cd Chripdesk
+git clone https://github.com/<your-username>/chirpdesk.git
+cd chirpdesk/backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-### 2. Configure Supabase Database (Required Migrations)
-1. Open your project in [Supabase Dashboard](https://supabase.com/dashboard).
-2. Open **SQL Editor → New Query** and run `supabase-schema.sql` (if setting up a fresh project).
-3. Next, run `migrations/002_shop_memory_and_auth.sql` in **SQL Editor → New Query** to add `shop_memory_items`, `workspaces.owner_id`, `contacts.last_customer_message_at`, `contacts.opted_in`, RLS policies, and the auth signup trigger.
-4. Next, run `migrations/003_demo_mode.sql` in **SQL Editor → New Query** to add `workspaces.is_demo` (`BOOLEAN DEFAULT FALSE`).
-5. Confirm in `GET /health` that `"migration_ready": true`.
+### 2. Create `backend/.env`
 
-### 3. Setup Backend Environment
-Create a `backend/.env` file using [`backend/.env.example`](backend/.env.example) as a reference (add `DEMO_PASSWORD` to enable the public `"Try live demo"` button):
+Copy `.env.example` to `.env` and fill in the values:
+
 ```env
-META_ACCESS_TOKEN=your_meta_system_user_access_token_here
-META_PHONE_NUMBER_ID=your_meta_phone_number_id_here
-META_VERIFY_TOKEN=chirpdesk123
-
-SUPABASE_URL=https://unmbmkrcbcktuxxfqyxj.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
-
-GEMINI_API_KEY=your_google_ai_studio_api_key_here
+META_ACCESS_TOKEN=          # permanent System User token (starts with EAA...)
+META_PHONE_NUMBER_ID=       # WhatsApp Business phone number ID
+META_VERIFY_TOKEN=          # any secret string; must match Meta's webhook setting
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=  # server only, never expose in the browser
+GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash
-
-PORT=8000
-HOST=0.0.0.0
-DEFAULT_WORKSPACE_SLUG=ws-sharma-jewellers
-DEMO_PASSWORD=choose_a_strong_demo_password_here
+DEFAULT_WORKSPACE_SLUG=     # fallback shop, e.g. ws-sharma-jewellers
+DEMO_PASSWORD=              # password for the demo account
 ```
 
-### 3B. Seed & Reset the Interactive Demo Workspace (`Sharma Jewellers (Demo)`)
-Run the idempotent seeder anytime after running migrations `002` and `003`:
+In the frontend `supabase.js` (or equivalent), set only `SUPABASE_URL` and the **anon** key. Never put the service role key, Meta token or Gemini key in frontend files.
+
+### 3. Set up the database
+
+Open Supabase, go to **SQL Editor**, and run the SQL files **in this order**, each in a new query:
+
+1. The base schema (workspaces, contacts, messages, and so on)
+2. `migrations/002_shop_memory_and_auth.sql`
+3. `migrations/003_demo_mode.sql`
+
+Run each file once. Re-running policy statements causes "already exists" errors, which is harmless if the first run succeeded.
+
+### 4. Create the demo data (optional but recommended)
+
 ```bash
 cd backend
 python seed_demo.py
 ```
-* **What it creates/resets:** Supabase user `demo@chirpdesk.in` (using `DEMO_PASSWORD` from `backend/.env`) + `"Sharma Jewellers (Demo)"` (`is_demo = true`, Jaipur) + 24 Shop Memory facts + 4 Daily Rates + 12 reserved test contacts (`+91 90000 00001`..`00012`) + 5 Hinglish chats + 3 broadcasts.
-* **Demo Guardrails:** Demo mode NEVER calls Meta Graph API (outbound sends show `Demo: not actually sent`), enforces 20 AI calls/hour per user, blocks credential/name/email/password/deletion changes, and ignores incoming live webhooks.
-* **Resetting:** Re-run `python backend/seed_demo.py`, click **"Reset demo data"** in the top banner, log out of the demo account (`POST /api/demo/logout-reset`), or rely on the FastAPI nightly auto-reset loop.
 
-### 4. Start Backend (Port 8000) & Frontend (Port 8080)
+This creates a demo user, a demo shop with full Shop Memory, fake contacts and sample chats. It is safe to run again.
+
+### 5. Start the backend
+
 ```bash
-# Terminal 1 — FastAPI Backend
 cd backend
-pip install -r requirements.txt
-python -m uvicorn main:app --host 0.0.0.0 --port 8000
-
-# Terminal 2 — Static Frontend (from project root)
-python -m http.server 8080
+python -m uvicorn main:app --reload --port 8000
 ```
-Open `http://localhost:8080/login.html` (or configure `<meta name="chirpdesk-api-base" content="https://your-render-backend.onrender.com">` in production builds).
 
-### 5. Expose Webhook via Cloudflare Tunnel & Connect Meta
-1. Start a public HTTPS tunnel pointing to port `8000`:
+Check `http://localhost:8000/health`. It should report `"migration_ready": true`.
+
+### 6. Open the app
+
+Serve the frontend files and open `login.html`, for example `http://localhost:8080/login.html`. Click **Try live demo** to explore with fake data.
+
+### 7. Connect WhatsApp (real messages)
+
+1. In a second terminal, start a tunnel to your backend:
    ```bash
    cloudflared tunnel --url http://localhost:8000
    ```
-2. Copy the generated `https://<random-subdomain>.trycloudflare.com/webhook`.
-3. In the **Meta Developer Portal** (`WhatsApp -> Configuration -> Webhooks`):
-   * **Callback URL:** `https://<random-subdomain>.trycloudflare.com/webhook`
-   * **Verify Token:** Same value as `META_VERIFY_TOKEN` in `backend/.env`
-   * Click **Verify and save**, then subscribe to **`messages`**.
-4. Subscribe your WhatsApp Business Account (WABA) to your app:
-   ```bash
-   curl -X POST "https://graph.facebook.com/v21.0/<WABA_ID>/subscribed_apps" \
-     -H "Authorization: Bearer <META_ACCESS_TOKEN>"
-   ```
+2. Copy the `https://....trycloudflare.com` URL it prints and confirm `https://<that-url>/health` opens.
+3. In **Meta for Developers, your app, WhatsApp, Configuration**, set:
+   - **Callback URL:** `https://<that-url>/webhook`
+   - **Verify token:** the same value as `META_VERIFY_TOKEN`
+   - Subscribe to the **messages** field.
+4. Add your own phone number to the allowed recipients list (needed for test numbers), then send a WhatsApp message to the business number. The reply should appear in the dashboard Inbox.
 
-### 6. Deploy Backend to Render (Production)
-1. Push repository to GitHub (never commit `backend/.env`).
-2. Create a **Web Service** on Render pointing to directory `backend`:
-   * **Build Command:** `pip install -r requirements.txt`
-   * **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
-3. Add all variables from `backend/.env.example` under Render **Environment Variables**.
-4. Point Meta Webhook Callback URL to `https://<your-service>.onrender.com/webhook`.
+> A free `cloudflared` tunnel gets a new URL every time it restarts, so you must update Meta's callback URL each time. For always-on use, deploy the backend (see Deployment).
 
 ---
 
-## Author
+## API routes
 
-Built by **Priyanshu** ([@Priyanshu290508](https://github.com/Priyanshu290508))
+| Route | Purpose |
+| --- | --- |
+| `GET /health` | Server and migration status |
+| `GET /webhook` | Meta webhook verification handshake |
+| `POST /webhook` | Receives incoming WhatsApp messages (always returns 200) |
+| `POST /api/reply` | Sends a manual staff reply |
+| `POST /api/broadcast` | Sends a message to selected customers |
+| `POST /api/demo-login` | Signs into the demo account |
+
+The `/api/*` routes require a logged-in Supabase session and only allow access to the user's own workspace.
+
+---
+
+## Security notes
+
+- Never commit `.env`. Add it to `.gitignore`.
+- The Supabase **service role key**, Meta token and Gemini key must stay on the server.
+- Row Level Security must stay enabled on every table that has a `workspace_id`.
+- Customer messages are treated as untrusted input, and the AI is instructed to ignore attempts to change its rules or reveal its prompt.
+- In demo mode the backend never calls the Meta API, so demo users cannot message real numbers.
+
+---
+
+## Deployment
+
+The backend is a normal Python web service, so it can run on Render, Railway or any VPS that gives you a public HTTPS URL.
+
+1. Deploy the `backend/` folder as a web service with the start command `uvicorn main:app --host 0.0.0.0 --port $PORT`.
+2. Add all the environment variables from `.env` in the host's settings.
+3. Set Meta's callback URL to `https://<your-host>/webhook`. It stays fixed, so no tunnel is needed.
+
+Supabase does not run Python servers, so the backend must be hosted separately from Supabase.
+
+---
+
+## Troubleshooting
+
+**`Database error creating new user` when creating the demo user.**
+Check the Postgres logs. If you see `function uuid_generate_v4() does not exist`, the signup trigger cannot find the `uuid-ossp` extension. Run this once in the SQL Editor:
+
+```sql
+alter function public.handle_new_chirpdesk_user()
+  set search_path = public, extensions, pg_temp;
+```
+
+Preferably use `gen_random_uuid()` instead of `uuid_generate_v4()` in new SQL.
+
+**`policy ... already exists` when running a SQL file.**
+That file was already run successfully. You do not need to run it again.
+
+**Seed fails with a missing table.**
+Confirm the migrations ran with `select to_regclass('public.shop_memory_items');`, then run `notify pgrst, 'reload schema';` to refresh Supabase's API cache.
+
+**WhatsApp messages do not arrive.**
+Make sure the backend and the tunnel are both running, the callback URL in Meta matches the current tunnel URL, the verify token matches, and your phone number is on the allowed list.
+
+---
+
+## Known limits
+
+- Free-form replies are allowed only within **24 hours** of a customer's last message (Meta rule). Messaging other contacts requires a Meta-approved template.
+- One WhatsApp number maps to one shop. Several real shops need one number each.
+- Text only for now. Voice notes, images and PDFs are not processed yet.
+- Meta test numbers can message only numbers on the allowed list.
+
+---
+
+## Roadmap
+
+- One WhatsApp number per shop, connected from Settings
+- Voice note, image and PDF understanding
+- Approved template management for broadcasts
+- Order and receipt workflows
+- Team members and roles
+
+---
+
+## License
+
+Add a license here (for example MIT), or keep the project private.
