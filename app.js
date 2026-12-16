@@ -65,6 +65,8 @@
     memorySearch: "",
     extractedDrafts: [],
     testAiHistory: [],
+    testAiHasStarted: false,
+    testAiLoading: false,
 
     rates: [],
     broadcasts: [],
@@ -560,6 +562,10 @@
       const res = await window.chirpdesk.listMemory(state.memoryTab, state.memorySearch);
       state.memoryItems = res.items || [];
       renderMemoryItems();
+      if (!state.testAiHasStarted && !state.testAiLoading) {
+        renderTestAiEmptyState("Ask any customer question below to test your Shop Memory.");
+      }
+      syncTestAiComposer();
     } catch (err) {
       handleApiError(err, "Failed to load Shop Memory items");
     }
@@ -685,54 +691,196 @@
     `).join("");
   }
 
-  async function runTestAiQuestion(questionText) {
+  function buildShopSuggestionChips() {
+    const ws = state.workspace || {};
+    const cat = String(ws.category || "").toLowerCase();
+    const items = state.memoryItems || [];
+    const activeProds = items.filter((i) => i.is_active !== false && i.type === "product");
+    const chips = [
+      "Aap kab tak khule ho?",
+      "Delivery hai kya?",
+      "Payment kaise karein?"
+    ];
+
+    if (cat.includes("restaurant") || cat.includes("cafe")) {
+      chips.push("Menu me kya milta hai?");
+    } else if (cat.includes("jewel")) {
+      chips.push("Aaj 22K gold ka rate kya hai?");
+    } else if (activeProds.length) {
+      chips.push(`${activeProds[0].title} ka price kya hai?`);
+    } else {
+      chips.push("Menu me kya milta hai?");
+    }
+    return chips.slice(0, 4);
+  }
+
+  function renderTestAiEmptyState(noteText = "Ask any customer question below to test your Shop Memory.") {
+    const chatEl = $("testAiChatMessages");
+    const chipsWrap = $("testAiChipsWrap");
+    if (chatEl) {
+      chatEl.innerHTML = `
+        <div class="h-full flex flex-col items-center justify-center text-center px-3">
+          <div class="w-9 h-9 rounded-full bg-primary-light text-primary-deep border border-primary-border flex items-center justify-center text-xs font-bold mb-2">AI</div>
+          <p class="text-xs font-medium text-muted">${escapeHtml(noteText)}</p>
+        </div>
+      `;
+    }
+    if (chipsWrap) {
+      const chips = buildShopSuggestionChips();
+      chipsWrap.innerHTML = chips
+        .map((q) => `
+          <button type="button" data-test-q="${escapeHtml(q)}"
+            class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] font-medium text-charcoal hover:border-primary hover:bg-primary-light/40 transition">
+            ${escapeHtml(q)}
+          </button>
+        `)
+        .join("");
+      chipsWrap.classList.remove("hidden");
+      chipsWrap.querySelectorAll("[data-test-q]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (state.testAiLoading) return;
+          const q = btn.getAttribute("data-test-q") || "";
+          const inp = $("testAiQuestionInput");
+          if (inp) {
+            inp.value = q;
+            syncTestAiComposer();
+            inp.value = "";
+            syncTestAiComposer();
+          }
+          runTestAiQuestion(q, { appendUserBubble: true });
+        });
+      });
+    }
+  }
+
+  function syncTestAiComposer() {
+    const inp = $("testAiQuestionInput");
+    const btn = $("testAiSendBtn");
+    if (!inp || !btn) return;
+    inp.style.height = "auto";
+    const clamped = Math.min(Math.max(inp.scrollHeight, 36), 88);
+    inp.style.height = `${clamped}px`;
+    btn.disabled = state.testAiLoading || !inp.value.trim();
+  }
+
+  async function runTestAiQuestion(questionText, { appendUserBubble = true } = {}) {
     const q = (questionText || "").trim();
-    if (!q) return;
+    if (!q || state.testAiLoading) return;
 
     const chatEl = $("testAiChatMessages");
-    const btn = $("testAiSendBtn");
-    btn.disabled = true;
-    btn.textContent = "Thinking...";
+    const chipsWrap = $("testAiChipsWrap");
+    if (!chatEl) return;
 
+    if (!state.testAiHasStarted) {
+      chatEl.innerHTML = "";
+    }
+    state.testAiHasStarted = true;
+    state.testAiLoading = true;
+    if (chipsWrap) chipsWrap.classList.add("hidden");
+    syncTestAiComposer();
+
+    if (appendUserBubble) {
+      chatEl.insertAdjacentHTML(
+        "beforeend",
+        `<div class="flex justify-end"><div class="max-w-[85%] rounded-2xl rounded-br-xs px-3.5 py-2 text-xs bg-primary text-white whitespace-pre-wrap leading-relaxed shadow-soft">${escapeHtml(q)}</div></div>`
+      );
+    }
+
+    $("testAiTypingBubble")?.remove();
     chatEl.insertAdjacentHTML(
       "beforeend",
-      `<div class="flex justify-end"><div class="max-w-[85%] rounded-brand-sm px-3 py-2 text-xs bg-primary text-white">${escapeHtml(q)}</div></div>`
+      `<div id="testAiTypingBubble" class="flex items-end gap-2">
+        <div class="w-7 h-7 rounded-full bg-primary-light text-primary-deep border border-primary-border text-[10px] font-bold flex items-center justify-center shrink-0">AI</div>
+        <div class="rounded-2xl rounded-bl-xs px-3.5 py-2.5 text-xs bg-card border border-card-border shadow-soft flex items-center gap-1.5 text-muted">
+          <span class="flex items-center gap-1" aria-label="AI typing">
+            <span class="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style="animation-delay:0ms"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style="animation-delay:150ms"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style="animation-delay:300ms"></span>
+          </span>
+          <span class="text-[11px] ml-1">typing...</span>
+        </div>
+      </div>`
     );
     chatEl.scrollTop = chatEl.scrollHeight;
 
     try {
-      const res = await window.chirpdesk.testAi(q, state.testAiHistory);
+      const historyContext = state.testAiHistory.slice(-6);
+      const res = await window.chirpdesk.testAi(q, historyContext);
       if (typeof res.demo_ai_remaining === "number") updateDemoQuotaBadge(res.demo_ai_remaining);
       state.testAiHistory.push({ sender_type: "customer", content: q });
       state.testAiHistory.push({ sender_type: "ai", content: res.reply });
+      if (state.testAiHistory.length > 20) state.testAiHistory = state.testAiHistory.slice(-20);
 
-      const used = (res.used_memory_items || [])
+      $("testAiTypingBubble")?.remove();
+
+      const rawUsed = res.used_items || res.used_memory_items || [];
+      const usedPills = rawUsed
         .map((u) => {
           const label = typeof u === "string" ? u : (u?.title || u?.type || "Shop Memory");
           return `<span class="px-2 py-0.5 rounded bg-canvas border border-card-border text-[10px] text-charcoal">${escapeHtml(label)}</span>`;
         })
         .join("");
 
+      const usedCollapsible = rawUsed.length
+        ? `<details class="pt-1.5 border-t border-card-border text-[11px]">
+            <summary class="cursor-pointer select-none font-semibold text-muted hover:text-charcoal">
+              Used these memory items (${rawUsed.length})
+            </summary>
+            <div class="flex flex-wrap gap-1 mt-1.5">${usedPills}</div>
+          </details>`
+        : "";
+
       const needsHumanPill = res.needs_human
-        ? `<p class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-1.5">Flagged as Needs Human (${escapeHtml(res.reason || "missing memory")})</p>`
+        ? `<p class="text-[10px] font-bold text-amber-700 dark:text-amber-300">Flagged as Needs Human (${escapeHtml(res.reason || "missing memory")})</p>`
         : "";
 
       chatEl.insertAdjacentHTML(
         "beforeend",
-        `<div class="flex justify-start">
-          <div class="max-w-[90%] rounded-brand-sm p-3 text-xs bg-card border border-card-border shadow-soft space-y-2">
+        `<div class="flex items-end gap-2">
+          <div class="w-7 h-7 rounded-full bg-primary-light text-primary-deep border border-primary-border text-[10px] font-bold flex items-center justify-center shrink-0">AI</div>
+          <div class="max-w-[88%] rounded-2xl rounded-bl-xs p-3 text-xs bg-card border border-card-border shadow-soft space-y-2">
             <p class="text-charcoal whitespace-pre-wrap leading-relaxed">${escapeHtml(res.reply)}</p>
-            ${used ? `<div class="pt-1.5 border-t border-card-border flex flex-wrap items-center gap-1"><span class="text-[10px] font-semibold text-muted mr-1">Used memory:</span>${used}</div>` : ""}
             ${needsHumanPill}
+            ${usedCollapsible}
           </div>
         </div>`
       );
       chatEl.scrollTop = chatEl.scrollHeight;
     } catch (err) {
-      handleApiError(err, "Test AI request failed");
+      $("testAiTypingBubble")?.remove();
+      if (err && err.status === 401) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      const isRateLimit = err && err.status === 429;
+      const errHeadline = isRateLimit
+        ? (err.message || "Too many AI test requests right now. Please wait a moment and try again.")
+        : "AI abhi jawab nahi de paya, dobara try karein";
+      const errDetail = !isRateLimit && err?.message ? `<p class="text-[10px] opacity-80">${escapeHtml(err.message)}</p>` : "";
+
+      const errEl = document.createElement("div");
+      errEl.className = "flex items-start gap-2 test-ai-error-card";
+      errEl.innerHTML = `
+        <div class="w-7 h-7 rounded-full bg-red-100 text-red-700 border border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800 text-[10px] font-bold flex items-center justify-center shrink-0">!</div>
+        <div class="max-w-[88%] rounded-brand-sm p-3 text-xs bg-red-50 border border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200 space-y-2">
+          <p class="font-semibold">${escapeHtml(errHeadline)}</p>
+          ${errDetail}
+          <button type="button" class="test-ai-retry-btn px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold transition">
+            Retry
+          </button>
+        </div>
+      `;
+      errEl.querySelector(".test-ai-retry-btn")?.addEventListener("click", () => {
+        errEl.remove();
+        runTestAiQuestion(q, { appendUserBubble: false });
+      });
+      chatEl.appendChild(errEl);
+      chatEl.scrollTop = chatEl.scrollHeight;
     } finally {
-      btn.disabled = false;
-      btn.textContent = "Test AI";
+      $("testAiTypingBubble")?.remove();
+      state.testAiLoading = false;
+      syncTestAiComposer();
     }
   }
 
@@ -1504,27 +1652,52 @@
     });
 
     // Test Your AI Sandbox
+    const testInp = $("testAiQuestionInput");
+    function submitTestAiInput() {
+      if (!testInp || state.testAiLoading) return;
+      const val = testInp.value.trim();
+      if (!val) return;
+      testInp.value = "";
+      syncTestAiComposer();
+      runTestAiQuestion(val, { appendUserBubble: true });
+    }
+
+    if (testInp) {
+      testInp.addEventListener("input", syncTestAiComposer);
+      testInp.addEventListener("change", syncTestAiComposer);
+      testInp.addEventListener("keyup", syncTestAiComposer);
+      testInp.addEventListener("compositionend", syncTestAiComposer);
+      testInp.addEventListener("paste", () => setTimeout(syncTestAiComposer, 0));
+      testInp.addEventListener("focus", () => {
+        syncTestAiComposer();
+        setTimeout(() => {
+          testInp.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }, 150);
+      });
+      testInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          submitTestAiInput();
+        }
+      });
+    }
+
     $("testAiForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
-      const inp = $("testAiQuestionInput");
-      const val = inp.value;
-      inp.value = "";
-      runTestAiQuestion(val);
-    });
-
-    document.querySelectorAll("[data-test-q]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        runTestAiQuestion(btn.getAttribute("data-test-q"));
-      });
+      submitTestAiInput();
     });
 
     $("testAiResetBtn")?.addEventListener("click", () => {
       state.testAiHistory = [];
-      const chatEl = $("testAiChatMessages");
-      if (chatEl) {
-        chatEl.innerHTML = `<p class="text-xs text-muted text-center py-6">Conversation cleared. Ask any customer question below.</p>`;
-      }
+      state.testAiHasStarted = false;
+      state.testAiLoading = false;
+      $("testAiTypingBubble")?.remove();
+      renderTestAiEmptyState("Conversation cleared. Ask any customer question below.");
+      syncTestAiComposer();
     });
+
+    renderTestAiEmptyState();
+    syncTestAiComposer();
 
     // Send Messages / Broadcasts
     $("broadcastAudienceSelect")?.addEventListener("change", () => {

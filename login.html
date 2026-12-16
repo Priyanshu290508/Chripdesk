@@ -5,6 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in to Chirpdesk — WhatsApp AI for Your Shop</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261216">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=20261216">
+  <link rel="apple-touch-icon" href="assets/favicon.png?v=20261216">
 
   <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,8 +122,9 @@
   <!-- Top Simple Navigation -->
   <header class="w-full max-w-6xl mx-auto flex items-center justify-between py-2">
     <a href="index.html" class="flex items-center gap-2.5 group">
-      <div class="w-9 h-9 rounded-brand-sm bg-primary flex items-center justify-center shadow-soft">
-        <i data-lucide="message-square-text" class="w-5 h-5 text-white"></i>
+      <div
+        class="w-9 h-9 rounded-brand-sm bg-white border border-card-border flex items-center justify-center p-0.5 shadow-soft">
+        <img src="assets/favicon.png?v=20261216" alt="Chirpdesk" class="w-full h-full object-contain">
       </div>
       <span class="font-bold text-xl tracking-tight text-charcoal">Chirpdesk</span>
     </a>
@@ -245,206 +249,206 @@
   <!-- Auth Client -->
   <script src="supabase.js"></script>
   <script>
-    (function () {
-      lucide.createIcons();
+      (function () {
+        lucide.createIcons();
 
-      let authMode = "signin"; // 'signin' | 'signup' | 'otp'
+        let authMode = "signin"; // 'signin' | 'signup' | 'otp'
 
-      const els = {
-        themeBtn: document.getElementById("themeToggleBtn"),
-        tabSignIn: document.getElementById("tabSignInBtn"),
-        tabSignUp: document.getElementById("tabSignUpBtn"),
-        headline: document.getElementById("authHeadline"),
-        subheadline: document.getElementById("authSubheadline"),
-        shopField: document.getElementById("shopNameField"),
-        shopInput: document.getElementById("shopNameInput"),
-        emailInput: document.getElementById("emailInput"),
-        passwordField: document.getElementById("passwordField"),
-        passwordInput: document.getElementById("passwordInput"),
-        otpToggle: document.getElementById("otpToggleBtn"),
-        submitBtn: document.getElementById("authSubmitBtn"),
-        submitText: document.getElementById("authSubmitText"),
-        tryDemoBtn: document.getElementById("tryDemoBtn"),
-        tryDemoText: document.getElementById("tryDemoText"),
-        form: document.getElementById("authForm"),
-        alert: document.getElementById("authAlert")
-      };
+        const els = {
+          themeBtn: document.getElementById("themeToggleBtn"),
+          tabSignIn: document.getElementById("tabSignInBtn"),
+          tabSignUp: document.getElementById("tabSignUpBtn"),
+          headline: document.getElementById("authHeadline"),
+          subheadline: document.getElementById("authSubheadline"),
+          shopField: document.getElementById("shopNameField"),
+          shopInput: document.getElementById("shopNameInput"),
+          emailInput: document.getElementById("emailInput"),
+          passwordField: document.getElementById("passwordField"),
+          passwordInput: document.getElementById("passwordInput"),
+          otpToggle: document.getElementById("otpToggleBtn"),
+          submitBtn: document.getElementById("authSubmitBtn"),
+          submitText: document.getElementById("authSubmitText"),
+          tryDemoBtn: document.getElementById("tryDemoBtn"),
+          tryDemoText: document.getElementById("tryDemoText"),
+          form: document.getElementById("authForm"),
+          alert: document.getElementById("authAlert")
+        };
 
-      function showAlert(msg, type = "error") {
-        els.alert.classList.remove("hidden");
-        if (type === "success") {
-          els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200";
-        } else if (type === "info") {
-          els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-primary-light border-primary-border text-primary-deep";
-        } else {
-          els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-red-50 border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200";
+        function showAlert(msg, type = "error") {
+          els.alert.classList.remove("hidden");
+          if (type === "success") {
+            els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200";
+          } else if (type === "info") {
+            els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-primary-light border-primary-border text-primary-deep";
+          } else {
+            els.alert.className = "rounded-brand-sm p-3 text-xs font-medium border bg-red-50 border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200";
+          }
+          els.alert.textContent = msg;
         }
-        els.alert.textContent = msg;
-      }
 
-      function clearAlert() {
-        els.alert.classList.add("hidden");
-        els.alert.textContent = "";
-      }
-
-      function setLoading(loading, label) {
-        els.submitBtn.disabled = loading;
-        if (label) els.submitText.textContent = label;
-      }
-
-      function setMode(mode) {
-        authMode = mode;
-        clearAlert();
-
-        const activeTabCls = "py-2 text-xs font-semibold rounded-[10px] bg-card shadow-soft text-charcoal transition";
-        const idleTabCls = "py-2 text-xs font-semibold rounded-[10px] text-muted hover:text-charcoal transition";
-
-        if (mode === "signin") {
-          els.tabSignIn.className = activeTabCls;
-          els.tabSignUp.className = idleTabCls;
-          els.headline.textContent = "Sign in to your Shop";
-          els.subheadline.textContent = "Manage your Shop Memory, WhatsApp chats & broadcasts.";
-          els.shopField.classList.add("hidden");
-          els.shopInput.required = false;
-          els.passwordField.classList.remove("hidden");
-          els.passwordInput.required = true;
-          els.passwordInput.autocomplete = "current-password";
-          els.submitText.textContent = "Sign in to Dashboard";
-          els.otpToggle.textContent = "Prefer passwordless login? Email me a Magic Link";
-        } else if (mode === "signup") {
-          els.tabSignIn.className = idleTabCls;
-          els.tabSignUp.className = activeTabCls;
-          els.headline.textContent = "Create your Shop Account";
-          els.subheadline.textContent = "Set up your AI WhatsApp assistant in 2 minutes.";
-          els.shopField.classList.remove("hidden");
-          els.shopInput.required = true;
-          els.passwordField.classList.remove("hidden");
-          els.passwordInput.required = true;
-          els.passwordInput.autocomplete = "new-password";
-          els.submitText.textContent = "Create Shop & Continue";
-          els.otpToggle.textContent = "Prefer passwordless login? Email me a Magic Link";
-        } else {
-          els.tabSignIn.className = activeTabCls;
-          els.tabSignUp.className = idleTabCls;
-          els.headline.textContent = "Passwordless Magic Link";
-          els.subheadline.textContent = "We will send a 1-click sign-in link to your email.";
-          els.shopField.classList.add("hidden");
-          els.shopInput.required = false;
-          els.passwordField.classList.add("hidden");
-          els.passwordInput.required = false;
-          els.submitText.textContent = "Send Magic Login Link";
-          els.otpToggle.textContent = "Back to Email + Password";
+        function clearAlert() {
+          els.alert.classList.add("hidden");
+          els.alert.textContent = "";
         }
-      }
 
-      els.tabSignIn.addEventListener("click", () => setMode("signin"));
-      els.tabSignUp.addEventListener("click", () => setMode("signup"));
-      els.otpToggle.addEventListener("click", () => {
-        setMode(authMode === "otp" ? "signin" : "otp");
-      });
+        function setLoading(loading, label) {
+          els.submitBtn.disabled = loading;
+          if (label) els.submitText.textContent = label;
+        }
 
-      els.themeBtn.addEventListener("click", () => {
-        const isDark = document.documentElement.classList.toggle("dark");
-        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-        localStorage.setItem("chirpdesk_theme", isDark ? "dark" : "light");
-      });
-
-      // Check URL ?mode=signup or existing authenticated session on page load
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get("mode") === "signup") {
-        setMode("signup");
-      }
-
-      if (els.tryDemoBtn) {
-        els.tryDemoBtn.addEventListener("click", async () => {
+        function setMode(mode) {
+          authMode = mode;
           clearAlert();
-          els.tryDemoBtn.disabled = true;
-          els.tryDemoText.textContent = "Opening live demo...";
-          try {
-            await window.chirpdesk.signInAsDemo();
+
+          const activeTabCls = "py-2 text-xs font-semibold rounded-[10px] bg-card shadow-soft text-charcoal transition";
+          const idleTabCls = "py-2 text-xs font-semibold rounded-[10px] text-muted hover:text-charcoal transition";
+
+          if (mode === "signin") {
+            els.tabSignIn.className = activeTabCls;
+            els.tabSignUp.className = idleTabCls;
+            els.headline.textContent = "Sign in to your Shop";
+            els.subheadline.textContent = "Manage your Shop Memory, WhatsApp chats & broadcasts.";
+            els.shopField.classList.add("hidden");
+            els.shopInput.required = false;
+            els.passwordField.classList.remove("hidden");
+            els.passwordInput.required = true;
+            els.passwordInput.autocomplete = "current-password";
+            els.submitText.textContent = "Sign in to Dashboard";
+            els.otpToggle.textContent = "Prefer passwordless login? Email me a Magic Link";
+          } else if (mode === "signup") {
+            els.tabSignIn.className = idleTabCls;
+            els.tabSignUp.className = activeTabCls;
+            els.headline.textContent = "Create your Shop Account";
+            els.subheadline.textContent = "Set up your AI WhatsApp assistant in 2 minutes.";
+            els.shopField.classList.remove("hidden");
+            els.shopInput.required = true;
+            els.passwordField.classList.remove("hidden");
+            els.passwordInput.required = true;
+            els.passwordInput.autocomplete = "new-password";
+            els.submitText.textContent = "Create Shop & Continue";
+            els.otpToggle.textContent = "Prefer passwordless login? Email me a Magic Link";
+          } else {
+            els.tabSignIn.className = activeTabCls;
+            els.tabSignUp.className = idleTabCls;
+            els.headline.textContent = "Passwordless Magic Link";
+            els.subheadline.textContent = "We will send a 1-click sign-in link to your email.";
+            els.shopField.classList.add("hidden");
+            els.shopInput.required = false;
+            els.passwordField.classList.add("hidden");
+            els.passwordInput.required = false;
+            els.submitText.textContent = "Send Magic Login Link";
+            els.otpToggle.textContent = "Back to Email + Password";
+          }
+        }
+
+        els.tabSignIn.addEventListener("click", () => setMode("signin"));
+        els.tabSignUp.addEventListener("click", () => setMode("signup"));
+        els.otpToggle.addEventListener("click", () => {
+          setMode(authMode === "otp" ? "signin" : "otp");
+        });
+
+        els.themeBtn.addEventListener("click", () => {
+          const isDark = document.documentElement.classList.toggle("dark");
+          document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+          localStorage.setItem("chirpdesk_theme", isDark ? "dark" : "light");
+        });
+
+        // Check URL ?mode=signup or existing authenticated session on page load
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("mode") === "signup") {
+          setMode("signup");
+        }
+
+        if (els.tryDemoBtn) {
+          els.tryDemoBtn.addEventListener("click", async () => {
+            clearAlert();
+            els.tryDemoBtn.disabled = true;
+            els.tryDemoText.textContent = "Opening live demo...";
+            try {
+              await window.chirpdesk.signInAsDemo();
+              window.location.href = "dashboard.html";
+            } catch (err) {
+              showAlert(err.message || "Could not start demo mode. Ensure backend is running and migrations 002+003 are applied.");
+              els.tryDemoBtn.disabled = false;
+              els.tryDemoText.textContent = "Try live demo (Sharma Jewellers, Jaipur)";
+            }
+          });
+        }
+
+        (async function checkAlreadySignedIn() {
+          if (!window.chirpdesk) return;
+          const { session } = await window.chirpdesk.getSession();
+          if (session && urlParams.get("mode") !== "signup") {
             window.location.href = "dashboard.html";
-          } catch (err) {
-            showAlert(err.message || "Could not start demo mode. Ensure backend is running and migrations 002+003 are applied.");
-            els.tryDemoBtn.disabled = false;
-            els.tryDemoText.textContent = "Try live demo (Sharma Jewellers, Jaipur)";
+          }
+        })();
+
+        els.form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          clearAlert();
+          const email = els.emailInput.value.trim();
+          const password = els.passwordInput.value;
+          const shopName = els.shopInput.value.trim();
+
+          if (!email) {
+            showAlert("Please enter your email address.");
+            return;
+          }
+
+          if (authMode === "otp") {
+            setLoading(true, "Sending link...");
+            const { error } = await window.chirpdesk.signInWithOtp(email);
+            setLoading(false, "Send Magic Login Link");
+            if (error) {
+              showAlert(error.message || "Could not send magic link.");
+              return;
+            }
+            showAlert(`Magic login link sent to ${email}. Click the link in your inbox to open Dashboard.`, "success");
+            return;
+          }
+
+          if (password.length < 6) {
+            showAlert("Password must be at least 6 characters.");
+            return;
+          }
+
+          if (authMode === "signup") {
+            if (!shopName) {
+              showAlert("Please enter your Shop or Business Name.");
+              return;
+            }
+            setLoading(true, "Creating shop...");
+            const res = await window.chirpdesk.signUp(email, password, shopName);
+            setLoading(false, "Create Shop & Continue");
+            if (res.error) {
+              showAlert(res.error.message || "Could not create account.");
+              return;
+            }
+            if (res.needsEmailConfirmation) {
+              showAlert(
+                `Account created! Please check ${email} and click the confirmation link, then sign in here.`,
+                "success"
+              );
+              setMode("signin");
+              return;
+            }
+            window.location.href = "dashboard.html";
+            return;
+          }
+
+          // Standard Sign In
+          setLoading(true, "Signing in...");
+          const { data, error } = await window.chirpdesk.signInWithPassword(email, password);
+          setLoading(false, "Sign in to Dashboard");
+          if (error) {
+            showAlert(error.message || "Invalid email or password.");
+            return;
+          }
+          if (data?.session) {
+            window.location.href = "dashboard.html";
           }
         });
-      }
-
-      (async function checkAlreadySignedIn() {
-        if (!window.chirpdesk) return;
-        const { session } = await window.chirpdesk.getSession();
-        if (session && urlParams.get("mode") !== "signup") {
-          window.location.href = "dashboard.html";
-        }
       })();
-
-      els.form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        clearAlert();
-        const email = els.emailInput.value.trim();
-        const password = els.passwordInput.value;
-        const shopName = els.shopInput.value.trim();
-
-        if (!email) {
-          showAlert("Please enter your email address.");
-          return;
-        }
-
-        if (authMode === "otp") {
-          setLoading(true, "Sending link...");
-          const { error } = await window.chirpdesk.signInWithOtp(email);
-          setLoading(false, "Send Magic Login Link");
-          if (error) {
-            showAlert(error.message || "Could not send magic link.");
-            return;
-          }
-          showAlert(`Magic login link sent to ${email}. Click the link in your inbox to open Dashboard.`, "success");
-          return;
-        }
-
-        if (password.length < 6) {
-          showAlert("Password must be at least 6 characters.");
-          return;
-        }
-
-        if (authMode === "signup") {
-          if (!shopName) {
-            showAlert("Please enter your Shop or Business Name.");
-            return;
-          }
-          setLoading(true, "Creating shop...");
-          const res = await window.chirpdesk.signUp(email, password, shopName);
-          setLoading(false, "Create Shop & Continue");
-          if (res.error) {
-            showAlert(res.error.message || "Could not create account.");
-            return;
-          }
-          if (res.needsEmailConfirmation) {
-            showAlert(
-              `Account created! Please check ${email} and click the confirmation link, then sign in here.`,
-              "success"
-            );
-            setMode("signin");
-            return;
-          }
-          window.location.href = "dashboard.html";
-          return;
-        }
-
-        // Standard Sign In
-        setLoading(true, "Signing in...");
-        const { data, error } = await window.chirpdesk.signInWithPassword(email, password);
-        setLoading(false, "Sign in to Dashboard");
-        if (error) {
-          showAlert(error.message || "Invalid email or password.");
-          return;
-        }
-        if (data?.session) {
-          window.location.href = "dashboard.html";
-        }
-      });
-    })();
   </script>
 </body>
 

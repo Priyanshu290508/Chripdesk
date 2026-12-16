@@ -5,6 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Chirpdesk Dashboard — Shop Memory &amp; WhatsApp AI</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261216">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=20261216">
+  <link rel="apple-touch-icon" href="assets/favicon.png?v=20261216">
 
   <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,8 +162,8 @@
 
   <!-- Auth Loading Overlay -->
   <div id="authLoadingOverlay" class="fixed inset-0 z-50 bg-canvas flex flex-col items-center justify-center gap-3">
-    <div class="w-10 h-10 rounded-brand-sm bg-primary flex items-center justify-center shadow-soft">
-      <i data-lucide="message-square-text" class="w-5 h-5 text-white"></i>
+    <div class="w-11 h-11 rounded-brand-sm bg-white border border-card-border flex items-center justify-center p-1 shadow-soft">
+      <img src="assets/favicon.png?v=20261216" alt="Chirpdesk" class="w-full h-full object-contain">
     </div>
     <p class="text-sm font-semibold text-charcoal">Loading your Chirpdesk Shop...</p>
     <p class="text-xs text-muted">Verifying secure session</p>
@@ -178,8 +181,8 @@
     <!-- Brand & Active Shop Header -->
     <div class="h-16 px-4 border-b border-sidebar-border flex items-center justify-between gap-2 shrink-0">
       <a href="index.html" class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-brand-sm bg-primary flex items-center justify-center shadow-soft shrink-0">
-          <i data-lucide="message-square-text" class="w-5 h-5 text-white"></i>
+        <div class="w-9 h-9 rounded-brand-sm bg-white border border-card-border flex items-center justify-center p-0.5 shadow-soft shrink-0">
+          <img src="assets/favicon.png?v=20261216" alt="Chirpdesk" class="w-full h-full object-contain">
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
@@ -766,7 +769,7 @@
 
           <!-- Right Column: Interactive "Test your AI" Sandbox -->
           <div
-            class="lg:col-span-5 bg-card border border-card-border rounded-brand shadow-card flex flex-col h-[620px] min-h-0 sticky top-4">
+            class="lg:col-span-5 bg-card border border-card-border rounded-brand shadow-card flex flex-col h-[min(580px,calc(100dvh-11.5rem))] min-h-[380px] lg:sticky lg:top-4 overflow-hidden">
             <div class="p-4 border-b border-card-border flex items-center justify-between gap-2 shrink-0">
               <div>
                 <h3 class="text-sm font-bold text-charcoal flex items-center gap-2">
@@ -781,32 +784,21 @@
               </button>
             </div>
 
-            <div id="testAiChatMessages" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 bg-canvas/40">
-              <div class="bg-card border border-card-border rounded-brand-sm p-3 text-xs text-muted space-y-1.5">
-                <p class="font-semibold text-charcoal">Try asking like a real customer:</p>
-                <div class="flex flex-wrap gap-1.5 pt-1">
-                  <button type="button" data-test-q="What are your shop timings today?"
-                    class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] text-charcoal hover:border-primary transition">
-                    Shop timings?
-                  </button>
-                  <button type="button" data-test-q="Aaj ka rate aur home delivery charges kya hain?"
-                    class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] text-charcoal hover:border-primary transition">
-                    Rate &amp; delivery?
-                  </button>
-                  <button type="button" data-test-q="Do you give 90% credit without KYC?"
-                    class="px-2.5 py-1 rounded-full bg-canvas border border-card-border text-[11px] text-charcoal hover:border-primary transition">
-                    Unknown rule test
-                  </button>
-                </div>
-              </div>
-            </div>
+            <div id="testAiChatMessages" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 bg-canvas/40"></div>
 
-            <form id="testAiForm" class="p-3 border-t border-card-border flex items-center gap-2 shrink-0">
-              <input id="testAiQuestionInput" type="text" placeholder="Type a customer question..."
-                class="flex-1 px-3 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary">
-              <button id="testAiSendBtn" type="submit"
-                class="px-4 py-2 rounded-brand-sm bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-soft transition">
-                Test AI
+            <!-- Quick Suggestion Chips (Shown only while chat is empty) -->
+            <div id="testAiChipsWrap"
+              class="px-3.5 py-2 bg-card border-t border-card-border flex flex-wrap items-center gap-1.5 shrink-0"></div>
+
+            <!-- Sticky Chat Composer Bar (Always visible, above mobile keyboard) -->
+            <form id="testAiForm"
+              class="sticky bottom-0 z-10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-card border-t border-card-border flex items-end gap-2 shrink-0">
+              <textarea id="testAiQuestionInput" rows="1"
+                placeholder="Customer ka sawal likho... (e.g. Aap kab tak khule ho?)"
+                class="flex-1 px-3.5 py-2 text-xs bg-canvas border border-card-border rounded-brand-sm focus:outline-none focus:border-primary resize-none overflow-y-auto leading-5 min-h-[36px] max-h-[88px]"></textarea>
+              <button id="testAiSendBtn" type="submit" disabled aria-label="Send test question"
+                class="w-9 h-9 rounded-full bg-primary hover:bg-primary-hover text-white flex items-center justify-center shadow-soft transition shrink-0 disabled:opacity-45 disabled:cursor-not-allowed">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
               </button>
             </form>
           </div>
@@ -1664,8 +1656,8 @@
   <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
 
   <!-- Application Scripts -->
-  <script src="supabase.js"></script>
-  <script src="app.js"></script>
+  <script src="supabase.js?v=20261215c"></script>
+  <script src="app.js?v=20261215c"></script>
 </body>
 
 </html>

@@ -49,6 +49,13 @@ Yeh file simple Hinglish mein samjhati hai ki **Chirpdesk** ko ek complete self-
      - **"Test Your AI"** aur **AI Drafting** real Gemini se chalte hain, lekin per-user **20 AI calls/hour** quota limit ke saath taaki Gemini API quota safe rahe.
      - Top par slim Demo banner har page par dikhta hai: *"You are in a demo. Messages are not sent to real customers. Sign up to connect your own shop."* + **"Reset demo data"** & **"Sign up"** buttons.
 
+6. **Shop Memory -> "Test Your AI" Chat Panel Fix**
+   - **Kya Badla:**
+     - **Sticky Chat Composer (`dashboard.html`, `app.js`):** Right-side "Test Your AI" panel ko viewport ke hisaab se responsive height aur sticky bottom bar diya gaya taaki `"Customer ka sawal likho... (e.g. Aap kab tak khule ho?)"` textarea (1–4 line auto-grow) aur round blue **Send** button hamesha visible rahe — desktop aur mobile keyboard ke upar dono par.
+     - **Chat Experience & Chips:** `Enter` se message send hota hai aur `Shift+Enter` se new line; input khali ya AI loading par Send button disable rehta hai. Chat khali hone par shop-specific quick suggestion chips dikhte hain, waiting par 3-dot `"typing..."` indicator aata hai, AI reply ke niche collapsible **"Used these memory items"** dikhta hai, aur **Clear** dabane par welcome message aur suggestion chips wapas aa jaate hain.
+     - **Reliability, Rate Limit & Error Recovery (`supabase.js`, `backend/main.py`):** Frontend test history ke last **6 messages** bhejta hai with **15s timeout**. Backend par **20 requests/minute** per-user limit aur active Flash model fallback (`404`/`503`) lagaya gaya hai. Offline, timeout, ya Gemini fail hone par loading dots band hokar red inline error **"AI abhi jawab nahi de paya, dobara try karein"** ke saath **Retry** button aata hai.
+   - **Kyun:** Pehle panel ki fixed height (`620px`) laptop screen par bottom input bar ko screen ke niche chhupa deti thi, Clear par chips gayab ho jaate the, aur timeout/offline par proper inline Retry experience nahi tha.
+
 ---
 
 ## 2. Kya Purana Hata aur `_archive/` Mein Kyun Rakha Gaya

@@ -329,8 +329,8 @@ class ChirpdeskService {
   async testAi(question, history = []) {
     return this.apiFetch("/api/ai/test", {
       method: "POST",
-      body: { question, history },
-      timeoutMs: 25000
+      body: { question, history: (history || []).slice(-6) },
+      timeoutMs: 15000
     });
   }
 
