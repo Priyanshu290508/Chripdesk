@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="chirpdesk-api-base" content="https://chripdesk.onrender.com">
   <title>Chirpdesk Dashboard — Shop Memory &amp; WhatsApp AI</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=20261216">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=20261216">
@@ -1212,7 +1213,7 @@
               <div class="p-3 rounded-brand-sm bg-canvas border border-card-border text-[11px] text-muted space-y-1">
                 <p class="font-semibold text-charcoal">Webhook Setup Checklist:</p>
                 <p>1. Callback URL: <code id="settingsWebhookUrl"
-                    class="font-mono text-charcoal">http://127.0.0.1:8000/webhook</code></p>
+                    class="font-mono text-charcoal">https://chripdesk.onrender.com/webhook</code></p>
                 <p>2. Verify Token: value of <code class="font-mono">META_VERIFY_TOKEN</code> in <code
                     class="font-mono">backend/.env</code></p>
                 <p>3. Subscribe to webhook field: <code class="font-mono">messages</code></p>
@@ -1656,7 +1657,7 @@
   <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
 
   <!-- Application Scripts -->
-  <script src="supabase.js?v=20261215c"></script>
+  <script src="supabase.js?v=20261219"></script>
   <script src="app.js?v=20261215c"></script>
 </body>
 

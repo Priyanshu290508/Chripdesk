@@ -15,8 +15,10 @@ const SUPABASE_CONFIG = {
   publishableKey: "sb_publishable_NPh7cqV3IKUoWvoEF5ZRDw_NUAi1DIQ"
 };
 
+const DEFAULT_BACKEND_URL = "https://chripdesk.onrender.com";
+
 function resolveBackendUrl() {
-  if (typeof window === "undefined") return "http://127.0.0.1:8000";
+  if (typeof window === "undefined") return DEFAULT_BACKEND_URL;
   if (window.CHIRPDESK_API_BASE) return String(window.CHIRPDESK_API_BASE).replace(/\/+$/, "");
 
   const metaTag = document.querySelector('meta[name="chirpdesk-api-base"]');
@@ -24,12 +26,7 @@ function resolveBackendUrl() {
     return metaTag.content.trim().replace(/\/+$/, "");
   }
 
-  const host = window.location.hostname;
-  if (!host || host === "localhost" || host === "127.0.0.1") {
-    // Prefer 127.0.0.1 to avoid the Windows IPv6 ::1 2s timeout when uvicorn binds IPv4
-    return "http://127.0.0.1:8000";
-  }
-  return window.location.origin;
+  return DEFAULT_BACKEND_URL;
 }
 
 class ChirpdeskService {
@@ -238,7 +235,7 @@ class ChirpdeskService {
       if (networkErr.name === "AbortError") {
         throw new Error("Request timed out while contacting Chirpdesk backend.");
       }
-      throw new Error(`Cannot reach Chirpdesk backend (${this.backendUrl}). Ensure FastAPI is running on port 8000.`);
+      throw new Error(`Cannot reach Chirpdesk backend (${this.backendUrl}). Please ensure the backend service is online.`);
     }
     clearTimeout(timer);
 
