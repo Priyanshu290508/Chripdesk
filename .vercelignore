@@ -1,5 +1,6 @@
 backend/
 migrations/
+_archive/
 README.md
 .env
 .git/

@@ -2,7 +2,7 @@
 
 **WhatsApp AI and business automation for local shops in India.**
 
-**Live Backend:** `https://chripdesk.onrender.com` (health check: `/health`)
+**Live Frontend:** https://chirpdesk-indol.vercel.app | **Live Backend:** https://chripdesk.onrender.com (health check: `/health`)
 
 Chirpdesk lets any shop owner sign up, describe their shop once, and let an AI answer customer WhatsApp messages in Hindi, Hinglish or English using that shop's own details. Staff can watch every chat live on a web dashboard and take over manually whenever they want.
 
